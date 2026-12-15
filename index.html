@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Drift Lab · 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e8f4ff;background:#08121b;font:15px/1.45 system-ui}main{max-width:620px;margin:auto;padding:20px;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px}
+header,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:21px;letter-spacing:-.7px}em{color:#67efbf;font-style:normal}small,#engine{color:#b4cad6;font:12px monospace}
+h1{font-size:clamp(34px,7vw,52px);letter-spacing:-1.6px;line-height:1.04;margin:16px 0}
+p,li{color:#c3d6e0}ol{padding-left:22px}li{margin:8px 0}button{border:none;background:#20374a;color:#ecf7ff;border-radius:14px;cursor:pointer;font:600 14px system-ui;padding:15px 12px;flex:auto}button:disabled{opacity:.5}#primary{background:#68efbf;color:#052c25;flex:3}#reset{flex:0;padding:9px 14px}
+.stats div{background:#192d3d;flex:1;padding:10px;border-radius:12px}strong{display:block;font:600 18px monospace}#msg{min-height:43px;margin:12px 0;color:#fff}#video{position:fixed;inset:0;width:100%;height:100%;visibility:hidden}body.ar #video{visibility:visible}body.ar #intro,body.ar #test,body.ar footer{display:none}body.ar main{position:relative;justify-content:space-between;height:100dvh;padding:12px 12px max(16px,env(safe-area-inset-bottom));pointer-events:none}body.ar header,body.ar section{background:#08121be8;border-radius:18px;padding:12px;pointer-events:auto}
+body.ar main:after{content:"";position:fixed;top:50%;left:50%;width:14px;height:14px;transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 0 0 2px #122334;border-radius:50%}footer{font-size:12px;color:#99b3c2}#auto{display:none}body.mapped #auto{display:inline-block}#auto.on{background:#376b64}
+</style></head>
+<body><canvas id="video"></canvas><main>
+<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · PnP</span><button id="reset">Reset</button></header>
+<div id="intro"><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
+<ol><li>Namier stred na podlahu pri členitom objekte. V zábere nech je viac hĺbok.</li><li>Ulož prvý pohľad. Urob malý krok bokom a zachovaj väčšinu záberu.</li><li>Vytvor 3D mapu. Po návrate porovnaj oranžovú pôvodnú a zelenú opravenú kocku.</li></ol></div>
+<section><div class="stats"><div><small id="label">3D body</small><strong id="points">—</strong></div><div><small>Inliery</small><strong id="inliers">—</strong></div><div><small>RMS · px</small><strong id="rms">—</strong></div></div>
+<p role="status" id="msg">Snímky a mapa ostanú v pamäti prehliadača do resetu.</p>
+<nav><button id="primary">Spustiť AR</button><button id="test">Test 3D</button><button id="auto">Auto vyp.</button></nav>
+</section>
+<footer>8th Wall · Three.js · COLMAP WASM · P3P + RANSAC<br>Test používa syntetické dáta. Mierka závisí od trackingu a RMS meria reprojekciu. Knižnice sa načítavajú z jsDelivr.</footer></main>
+<script id="math">// Coordinates are right handed: +x right, +y down, +z forward (CV).
+// Pose p maps reference coordinates into the camera. All matrices row major.
+const add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i])
+const mul=(a,k)=>a.map(x=>x*k),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0)
+const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u]
+const len=a=>Math.hypot(...a),unit=a=>mul(a,1/len(a)),I=()=>[[1,0,0],[0,1,0],[0,0,1]]
+const tr=A=>A[0].map((_,i)=>A.map(r=>r[i])),mv=(A,v)=>A.map(r=>dot(r,v)),mm=(A,B)=>A.map(r=>mv(tr(B),r))
+const act=(p,x)=>add(mv(p.R,x),p.t),inv=p=>({R:tr(p.R),t:mul(mv(tr(p.R),p.t),-1)})
+const compose=(a,b)=>({R:mm(a.R,b.R),t:act(a,b.t)})
+const ray=(k,u)=>unit([(u[0]-k.cx)/k.fx,(u[1]-k.cy)/k.fy,1])
+const project=(k,[x,y,z])=>[x*k.fx/z+k.cx,y*k.fy/z+k.cy]
+function err(p,k,m){
+ const q=act(p,m.X)
+ return q[2]>.05?len(sub(project(k,q),m.u)):Infinity
+}
+function triangulate(a,b,u,v){
+ const A=inv(a.p),B=inv(b.p),d=mv(A.R,ray(a.k,u)),e=mv(B.R,ray(b.k,v))
+ const w=sub(B.t,A.t),c=dot(d,e),det=1-c*c
+ if(len(w)<.10||det<.003)return null
+ const s=(dot(w,d)-c*dot(w,e))/det,t=s*c-dot(w,e)
+ if(Math.min(s,t)<.2||Math.max(s,t)>10)return null
+ const X=mul(add(add(A.t,mul(d,s)),add(B.t,mul(e,t))),.5)
+ return err(a.p,a.k,{X,u})<2.5&&err(b.p,b.k,{X,u:v})<2.5?X:null
+}
+function linear(A,b){
+ const n=b.length,M=A.map((r,i)=>[...r,b[i]])
+ for(let j=0;j<n;j++){
+ let h=j;for(let i=j+1;i<n;i++)if(Math.abs(M[i][j])>Math.abs(M[h][j]))h=i
+ ;[M[h],M[j]]=[M[j],M[h]]
+ let d=M[j][j];if(Math.abs(d)<1e-11)return null
+ for(let k=j;k<=n;k++)M[j][k]/=d
+ for(let i=0;i<n;i++)if(i!==j){let f=M[i][j];for(let k=j;k<=n;k++)M[i][k]-=f*M[j][k]}
+ }
+ return M.map(r=>r[n])
+}
+function rot(w){
+ let n=len(w);if(n<1e-12)return I()
+ let v=unit(w),c=Math.cos(n),s=Math.sin(n)
+ return tr(I().map(e=>add(add(mul(e,c),mul(cross(v,e),s)),mul(v,(1-c)*dot(v,e)))))
+}
+function basis([a,b,c]){
+ let x=unit(sub(b,a)),z=unit(cross(x,sub(c,a)))
+ return [x,cross(z,x),z]
+}
+// Numerical P3P. Solve the three cosine-law constraints with multiple positive depth seeds.
+function hypotheses(sample,k){
+ const X=sample.map(m=>m.X),d=sample.map(m=>ray(k,m.u)),edges=[[0,1],[1,2],[2,0]]
+ let L=edges.map(([i,j])=>len(sub(X[i],X[j]))),cos=edges.map(([i,j])=>dot(d[i],d[j]))
+ if(Math.min(...L)<.055||Math.min(...cos) < -0.5||len(cross(sub(X[0],X[1]),sub(X[0],X[2])))<.012)return []
+ let D=Math.max(...L.map((l,i)=>l/Math.sqrt(Math.max(1e-9,2-2*cos[i]))))
+ let out=[]
+ for(let seed of [[1,1,1],[.7,1,1],[1,.7,1],[1,1,.7],[1,.65,.65],[.65,1,.65],[.65,.65,1]]){
+ let z=mul(seed,D)
+ for(let it=0;it<14;it++){
+ let f=[],J=[]
+ edges.forEach(([i,j],h)=>{
+ let r=[0,0,0],c=cos[h]
+ r[i]=2*(z[i]-c*z[j]);r[j]=2*(z[j]-c*z[i]);J.push(r)
+ f.push(L[h]**2-z[i]**2-z[j]**2+2*c*z[i]*z[j])
+ })
+ if(len(f)<1e-8){
+ let Y=d.map((r,i)=>mul(r,z[i])),R=mm(tr(basis(Y)),basis(X)),t=sub(Y[0],mv(R,X[0]))
+ if(!out.some(p=>len(sub(t,p.t))<1e-5))out.push({R,t})
+ break
+ }
+ let step=linear(J,f);if(!step)break
+ z=add(z,step);if(Math.min(...z)<.05||Math.max(...z)>30)break
+ }
+ }
+ return out
+}
+function refine(p,k,data){
+ for(let iter=0;iter<12;iter++){
+ let A=Array.from({length:6},()=>Array(6).fill(0)),b=Array(6).fill(0)
+ for(let m of data){
+ let q=act(p,m.X),[x,y,z]=q,e=sub(m.u,project(k,q)),wt=Math.min(1,2/len(e))
+ let J=[[k.fx/z,0,-k.fx*x/z**2],[0,k.fy/z,-k.fy*y/z**2]]
+ J.forEach((v,i)=>{
+ let r=[...v,...cross(q,v)]
+ for(let j=0;j<6;j++){b[j]+=wt*r[j]*e[i];for(let h=0;h<6;h++)A[j][h]+=wt*r[j]*r[h]}
+ })
+ }
+ let h=linear(A,b);if(!h||len(h)<1e-8)break
+ p=compose({R:rot(h.slice(3)),t:h.slice(0,3)},p)
+ }
+ return p
+}
+function pnp(data,k){
+ if(data.length<12)return null
+ let best=[],p,limit=220
+ for(let j=0;j<limit;j++){
+ let sample=Array.from({length:3},()=>data[Math.floor(Math.random()*data.length)])
+ for(let q of hypotheses(sample,k)){
+ let good=data.filter(m=>err(q,k,m)<4)
+ if(good.length>best.length){
+ best=good;p=q;limit=Math.min(limit,Math.max(28,Math.ceil(-8/Math.log(1-(good.length/data.length)**3))))
+ }
+ }
+ }
+ if(best.length<10)return null
+ for(let i=0;i<3;i++){p=refine(p,k,best);best=data.filter(m=>err(p,k,m)<3);if(best.length<10)return null}
+ const rms=Math.sqrt(best.reduce((s,m)=>s+err(p,k,m)**2,0)/best.length)
+ const cells=new Set(best.map(m=>m.u.map(x=>Math.floor(x/48)).join(',')))
+ const U=best.map(m=>m.u),avg=mul(U.reduce(add),1/U.length),V=U.map(x=>sub(x,avg))
+ let [[xx,xy],[yx,yy]]=mm(tr(V),V)
+ if(!Number.isFinite(rms)||cells.size<5||best.length<data.length*.3||rms>2.4||(xx*yy-xy*yx)/((xx+yy)*V.length)<220)return null
+ return {p,rms,n:best.length}
+}
+function verify(){
+ const k={fx:520,fy:515,cx:240,cy:320},a={p:{R:I(),t:[0,0,0]},k},b={p:{R:rot([0,.07,0]),t:[-.34,.02,.01]},k}
+ let truth={R:rot([.08,-.13,.06]),t:[.14,-.10,.19]},data=[]
+ const noise=u=>u.map(v=>v+.35*(Math.random()-.5))
+ for(let i=0;i<130;i++){
+ let X=[Math.random()*1.3-.65,Math.random()*1.6-.8,1.8+Math.random()*1.4]
+ let Y=triangulate(a,b,noise(project(k,X)),noise(project(k,act(b.p,X))))
+ if(Y)data.push({X:Y,u:i%4?noise(project(k,act(truth,X))):[480*Math.random(),640*Math.random()]})
+ }
+ let r=pnp(data,k)
+ if(!r)throw Error('PnP bez konsenzu')
+ let delta=compose(inv(r.p),truth)
+ return {cm:100*len(delta.t),deg:Math.acos(Math.min(1,(delta.R[0][0]+delta.R[1][1]+delta.R[2][2]-1)/2))*180/Math.PI,n:r.n,rms:r.rms}
+}
+</script>
+<script id="worker" type="text/plain">let M,reference,map,backend
+function match(A,B){
+ let out=[],used=new Set()
+ for(let p of A){
+ let first=Infinity,next=Infinity,best
+ for(let q of B){
+ let sum=0;for(let i=0;i<128&&sum<next;i++)sum+=(p.d[i]-q.d[i])**2
+ if(sum<first){next=first;first=sum;best=q}else if(sum<next)next=sum
+ }
+ if(first<.75**2*next&&B.length>1&&!used.has(best)){used.add(best);out.push([p,best])}
+ }
+ return out
+}
+function sift({rgba,w,h}){
+ let ptr=M._malloc(w*h*3),n
+ const bytes=()=>M.HEAPU8||new Uint8Array(M.HEAPF32.buffer)
+ try{let mem=bytes()
+ for(let i=0,j=ptr;i<rgba.length;i+=4){mem[j++]=rgba[i];mem[j++]=rgba[i+1];mem[j++]=rgba[i+2]}
+ n=M._cw_extract(ptr,w,h)
+ }finally{M._free(ptr)}
+ if(n<0)throw Error('SIFT')
+ const kp=M._cw_keypoints(),ds=M._cw_descriptors(),mem=bytes(),K=new Float32Array(mem.buffer,kp,6*n)
+ let feats=[],used=new Set()
+ for(let i=0;i<n;i++){
+ let u=[K[i*6],K[i*6+1]],cell=u.map(x=>Math.floor(x/4)).join(',')
+ if(used.has(cell))continue
+ used.add(cell);feats.push({u,d:mem.slice(ds+128*i,ds+128*i+128)})
+ }
+ return feats.length>1100?Array.from({length:1100},(_,i)=>feats[Math.floor(i*feats.length/1100)]):feats
+}
+// Local backup when CDN/WASM is unavailable. Shi-Tomasi corners + normalized patches.
+function patches({w,h,rgba}){
+ let g=new Float32Array(w*h),scores=[]
+ for(let i=0;i<g.length;i++)g[i]=(rgba[4*i]+2*rgba[4*i+1]+rgba[4*i+2])/4
+ for(let y=13;y<h-13;y+=2)for(let x=13;x<w-13;x+=2){
+ let i=y*w+x,a=0,b=0,c=0
+ for(let r=-2;r<=2;r++)for(let j=i+w*r-2;j<=i+w*r+2;j++){
+ let u=g[j+1]-g[j-1],v=g[j+w]-g[j-w];a+=u*u;b+=u*v;c+=v*v
+ }
+ let s=a+c-Math.hypot(a-c,2*b)
+ if(s>4500)scores.push({x,y,s})
+ }
+ let used=new Uint8Array(w*h),out=[]
+ for(let {x,y} of scores.sort((a,b)=>b.s-a.s)){
+ let i=y*w+x;if(used[i])continue
+ for(let r=-6;r<=6;r++)used.fill(1,i+r*w-6,i+r*w+7)
+ let v=[]
+ for(let scale of [1,3])for(let dy=-4;dy<4;dy++)for(let dx=-4;dx<4;dx++){
+ let j=i+scale*(dx+w*dy);v.push(g[j]+g[j+1]+g[j+w]+g[j+w+1])
+ }
+ let avg=v.reduce((s,x)=>s+x,0)/128
+ out.push({u:[x+.5,y+.5],d:unit(v.map(x=>x-avg))})
+ if(out.length>=700)break
+ }
+ return out
+}
+self.onmessage=async({data:f})=>{
+ try{
+ if(f.init){
+ backend='Lokálne rohy'
+ try{
+ const base='https://cdn.jsdelivr.net/npm/colmap-wasm@0.1.0/wasm/'
+ const mod=await import(base+'colmap.mjs')
+ M=await mod.default({locateFile:n=>base+n})
+ sift({w:128,h:128,rgba:new Uint8Array(128*128*4)})
+ backend='COLMAP SIFT'
+ }catch(e){M=null;console.warn('SIFT unavailable',e)}
+ postMessage({ready:true,backend});return
+ }
+ const feats=M?sift(f):patches(f)
+ if(feats.length<24)throw Error('Málo detailov. Skús lepšie osvetlené miesto s textúrou.')
+ if(f.mode===0){
+ reference={p:f.p,k:f.k,feats};map=null
+ postMessage({step:1,n:feats.length});return
+ }
+ if(f.mode===1){
+ let baseline=len(sub(inv(reference.p).t,inv(f.p).t))
+ if(baseline<.12)throw Error('Posuň sa viac do strany, aspoň 20 cm. Samotné otočenie nestačí.')
+ let cloud=[]
+ for(let [a,b] of match(reference.feats,feats)){
+ let X=triangulate(reference,f,a.u,b.u)
+ if(X)cloud.push({X,d:a.d,d2:b.d})
+ }
+ if(cloud.length<22)throw Error('Len '+cloud.length+' bodov v 3D. Nechaj v zábere rovnaké detaily a skús druhý pohľad znova.')
+ map=cloud;postMessage({step:2,n:map.length,baseline});return
+ }
+ let d=match(map,feats),alt=match(map.map(m=>({...m,d:m.d2})),feats)
+ if(alt.length>d.length)d=alt
+ let r=pnp(d.map(([a,b])=>({X:a.X,u:b.u})),f.k)
+ if(!r)throw Error('PnP odmietlo výsledok ('+d.length+' párov). Namier na pôvodné miesto. Kotva ostala bez zmeny.')
+ // Map -> live world, evaluated at the image timestamp, not at worker completion.
+ postMessage({step:3,n:r.n,rms:r.rms,total:d.length,fix:compose(inv(f.p),r.p)})
+ }catch(e){postMessage({error:e.message})}
+}
+</script>
+<script>
+const $=id=>document.getElementById(id),say=s=>$('msg').textContent=s
+let worker,mode=0,scene,camera,box,ghost,anchor,mid,requested=false,busy=false,auto=false,timeout,first,goal,goalQ,prev=0
+$('reset').onclick=()=>location.reload()
+$('test').onclick=()=>{
+ try{
+ const r=verify()
+ $('label').textContent='Test · 3D';$('points').textContent='130';$('inliers').textContent=r.n;$('rms').textContent=r.rms.toFixed(2)
+ say('Simulácia s 25 % chybných párov. Odchýlka polohy '+(r.cm*10).toFixed(2)+' mm, rotácie '+r.deg.toFixed(3)+'°. Toto nie je presnosť mobilu.')
+ }catch(e){say(e.message)}
+}
+function script(src,xr=false){
+ return new Promise((ok,fail)=>{
+ let s=document.createElement('script');s.crossOrigin='anonymous';s.src=src;if(xr)s.dataset.preloadChunks='slam'
+ s.onload=ok;s.onerror=()=>fail(Error('Knižnica sa nenačítala. '+src));document.head.appendChild(s)
+ })
+}
+function idle(text){
+ clearTimeout(timeout);requested=false;busy=false;$('primary').disabled=false
+ $('primary').textContent=['Uložiť pohľad 1','Vytvoriť 3D mapu','Zarovnať PnP'][mode];say(text)
+}
+function capture(){
+ if(busy)return
+ busy=requested=true;$('primary').disabled=true
+ if(!auto)say('Spracúvam snímku…')
+ timeout=setTimeout(()=>{if(requested)idle('Kamera nedodala snímku. Skús znova.')},4500)
+}
+$('auto').onclick=()=>{auto=!auto;$('auto').classList.toggle('on',auto);$('auto').textContent=auto?'Auto zap.':'Auto vyp.'}
+function result({data:d}){
+ if(d.error){$('inliers').textContent=$('rms').textContent='—';idle(d.error);return}
+ if(d.ready){
+ $('engine').textContent=d.backend;$('primary').onclick=capture
+ idle('Pohni telefónom do strán. Keď sa určí mierka, namier kruh na podlahu a ulož prvý pohľad.');return
+ }
+ if(d.step===1){
+ mode=1;anchor=mid;ghost.position.copy(anchor);box.position.copy(anchor);box.visible=true
+ $('label').textContent='2D body';$('points').textContent=d.n
+ idle('Posuň sa bokom o 20–40 cm. Rovnaké miesto nechaj v zábere a na chvíľu zastav.');return
+ }
+ if(d.step===2){
+ mode=2;$('label').textContent='3D body';$('points').textContent=d.n
+ document.body.classList.add('mapped');ghost.visible=true
+ idle('Mapa je pripravená. Posun medzi pohľadmi '+Math.round(100*d.baseline)+' cm. Po návrate namier na rovnaké detaily a zarovnaj.');return
+ }
+ let {R,t}=d.fix
+ let target=act(d.fix,anchor.toArray())
+ goal=new THREE.Vector3(...target)
+ goalQ=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(...R[0],0,...R[1],0,...R[2],0,0,0,0,1))
+ $('inliers').textContent=d.n+'/'+d.total;$('rms').textContent=d.rms.toFixed(2)
+ idle('Korekcia kotvy '+(100*goal.distanceTo(anchor)).toFixed(1)+' cm · '+(goalQ.angleTo(ghost.quaternion)*180/Math.PI).toFixed(1)+'°. Oranžový obrys ostáva na pôvodnom mieste.')
+}
+function before(renderer){
+ if(goal){box.position.lerp(goal,.20);box.quaternion.slerp(goalQ,.20)}
+ if(auto&&!busy&&performance.now()-prev>2200)capture()
+ if(!requested)return
+ requested=false;prev=performance.now()
+ try{
+ let el=renderer.domElement,scale=Math.min(1,720/Math.max(el.width,el.height)),w=Math.round(el.width*scale),h=Math.round(el.height*scale)
+ let tmp=document.createElement('canvas');tmp.width=w;tmp.height=h
+ let ctx=tmp.getContext('2d');ctx.drawImage(el,0,0,w,h)
+ let rgba=ctx.getImageData(0,0,w,h).data
+ let P=camera.projectionMatrix.elements,V=camera.matrixWorldInverse.elements
+ let k={fx:w*P[0]/2,fy:h*P[5]/2,cx:w*(1-P[8])/2,cy:h*(1+P[9])/2}
+ let p={R:[[V[0],V[4],V[8]],[-V[1],-V[5],-V[9]],[-V[2],-V[6],-V[10]]],t:[V[12],-V[13],-V[14]]}
+ if(!mode){
+ let raycaster=new THREE.Raycaster();raycaster.setFromCamera(new THREE.Vector2(),camera)
+ mid=raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
+ if(camera.position.y<.15||!mid||camera.position.distanceTo(mid)>4)throw Error('Pohni telefónom do strán a namier viac nadol na podlahu.')
+ mid.y=.15
+ }
+ worker.postMessage({mode,w,h,rgba,p,k},[rgba.buffer])
+ }catch(e){idle(e.message)}
+}
+function start(){
+ ;({camera,scene}=XR8.Threejs.xrScene())
+ let geo=new THREE.BoxGeometry(.30,.30,.30)
+ box=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x39e8ac,transparent:true,opacity:.48}))
+ box.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x6affd6})))
+ ghost=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0xff904d,depthTest:false}))
+ ghost.renderOrder=3;box.visible=ghost.visible=false;scene.add(box,ghost)
+ scene.onBeforeRender=before
+ XR8.XrController.updateCameraProjectionMatrix({origin:{x:0,y:1.5,z:0},facing:{x:0,y:0,z:0,w:1}})
+ say('Načítavam SIFT…')
+ worker=new Worker(URL.createObjectURL(new Blob([$('math').textContent,'\n',$('worker').textContent],{type:'text/javascript'})),{type:'module'})
+ worker.onmessage=result;worker.onerror=e=>{auto=false;say('Worker · '+(e.message||'chyba pri spustení. Stlač Reset.'))}
+ worker.postMessage({init:true})
+}
+$('primary').onclick=async()=>{
+ if(!isSecureContext||!navigator.mediaDevices||location.protocol==='file:')return say('Otvor web cez HTTPS v Safari alebo Chrome.')
+ $('primary').disabled=true;$('test').disabled=true
+ try{
+ let permission=window.DeviceMotionEvent?.requestPermission?.()
+ if(permission&&await permission!=='granted')throw Error('Chýba prístup k pohybu telefónu.')
+ $('points').textContent=$('inliers').textContent=$('rms').textContent='—'
+ say('Načítavam 8th Wall. Povoľ kameru aj pohyb telefónu.')
+ await script('https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js')
+ await script('https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js',true)
+ if(!window.XR8)await new Promise((ok,fail)=>{window.addEventListener('xrloaded',ok,{once:true});setTimeout(()=>fail(Error('XR8 sa nenačítal.')),18000)})
+ document.body.classList.add('ar')
+ XR8.XrController.configure({scale:'absolute',disableWorldTracking:false})
+ XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),{name:'drift-lab',onStart:start,onException:e=>say('XR8 · '+(e?.message||'Skontroluj kameru a povolenia.'))}])
+ await XR8.run({canvas:$('video')})
+ }catch(e){say('AR · '+e.message+' Potom stlač Reset.')}
+}
+</script></body></html>
