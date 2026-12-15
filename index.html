@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>Drift Lab · 3D</title>
+<title>Drift Lab · 3D · 1.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#e8f4ff;background:#08121b;font:15px/1.45 system-ui}main{max-width:620px;margin:auto;padding:20px;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px}
 header,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:21px;letter-spacing:-.7px}em{color:#67efbf;font-style:normal}small,#engine{color:#b4cad6;font:12px monospace}
@@ -8,9 +8,17 @@ h1{font-size:clamp(34px,7vw,52px);letter-spacing:-1.6px;line-height:1.04;margin:
 p,li{color:#c3d6e0}ol{padding-left:22px}li{margin:8px 0}button{border:none;background:#20374a;color:#ecf7ff;border-radius:14px;cursor:pointer;font:600 14px system-ui;padding:15px 12px;flex:auto}button:disabled{opacity:.5}#primary{background:#68efbf;color:#052c25;flex:3}#reset{flex:0;padding:9px 14px}
 .stats div{background:#192d3d;flex:1;padding:10px;border-radius:12px}strong{display:block;font:600 18px monospace}#msg{min-height:43px;margin:12px 0;color:#fff}#video{position:fixed;inset:0;width:100%;height:100%;visibility:hidden}body.ar #video{visibility:visible}body.ar #intro,body.ar #test,body.ar footer{display:none}body.ar main{position:relative;justify-content:space-between;height:100dvh;padding:12px 12px max(16px,env(safe-area-inset-bottom));pointer-events:none}body.ar header,body.ar section{background:#08121be8;border-radius:18px;padding:12px;pointer-events:auto}
 body.ar main:after{content:"";position:fixed;top:50%;left:50%;width:14px;height:14px;transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 0 0 2px #122334;border-radius:50%}footer{font-size:12px;color:#99b3c2}#auto{display:none}body.mapped #auto{display:inline-block}#auto.on{background:#376b64}
+body.ar{overflow:hidden;background:#000}
+body.ar #video{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;display:block}
+body.ar main{position:fixed;inset:0;margin:auto;min-height:0;width:100%;height:100vh;height:100dvh;padding-top:max(8px,env(safe-area-inset-top));z-index:2}
+body.ar main:after{position:absolute;z-index:-1}
+body.ar header{padding:5px 10px;background:#08121bbd}body.ar header b{font-size:16px}
+body.ar section{padding:9px;background:#08121bd9}body.ar .stats div{padding:4px 8px}body.ar strong{font-size:15px}
+body.ar #msg{font-size:13px;margin:6px 0;min-height:0}body.ar #engine{font-size:11px}
+@media (max-height:520px){body.ar main{max-width:none}body.ar section{width:42%;align-self:flex-end}body.ar header{align-self:flex-start;gap:14px}body.ar button{padding:8px}body.ar .stats div{padding:3px}}
 </style></head>
 <body><canvas id="video"></canvas><main>
-<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · PnP</span><button id="reset">Reset</button></header>
+<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v1.1</span><button id="reset">Reset</button></header>
 <div id="intro"><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
 <ol><li>Namier stred na podlahu pri členitom objekte. V zábere nech je viac hĺbok.</li><li>Ulož prvý pohľad. Urob malý krok bokom a zachovaj väčšinu záberu.</li><li>Vytvor 3D mapu. Po návrate porovnaj oranžovú pôvodnú a zelenú opravenú kocku.</li></ol></div>
 <section><div class="stats"><div><small id="label">3D body</small><strong id="points">—</strong></div><div><small>Inliery</small><strong id="inliers">—</strong></div><div><small>RMS · px</small><strong id="rms">—</strong></div></div>
@@ -219,12 +227,12 @@ self.onmessage=async({data:f})=>{
  if(f.mode===1){
  let baseline=len(sub(inv(reference.p).t,inv(f.p).t))
  if(baseline<.12)throw Error('Posuň sa viac do strany, aspoň 20 cm. Samotné otočenie nestačí.')
- let cloud=[]
- for(let [a,b] of match(reference.feats,feats)){
+ let cloud=[],matches=match(reference.feats,feats)
+ for(let [a,b] of matches){
  let X=triangulate(reference,f,a.u,b.u)
  if(X)cloud.push({X,d:a.d,d2:b.d})
  }
- if(cloud.length<22)throw Error('Len '+cloud.length+' bodov v 3D. Nechaj v zábere rovnaké detaily a skús druhý pohľad znova.')
+ if(cloud.length<22)throw Error(matches.length+' zhôd · '+cloud.length+' bodov v 3D z 22 potrebných · '+Math.round(baseline*100)+' cm. '+(matches.length<22?'Vráť do záberu rovnaké detaily.':'Posuň sa bokom a pri snímaní zastav.'))
  map=cloud;postMessage({step:2,n:map.length,baseline});return
  }
  let d=match(map,feats),alt=match(map.map(m=>({...m,d:m.d2})),feats)
@@ -267,7 +275,7 @@ $('auto').onclick=()=>{auto=!auto;$('auto').classList.toggle('on',auto);$('auto'
 function result({data:d}){
  if(d.error){$('inliers').textContent=$('rms').textContent='—';idle(d.error);return}
  if(d.ready){
- $('engine').textContent=d.backend;$('primary').onclick=capture
+ $('engine').textContent=d.backend+' · 1.1';$('primary').onclick=capture
  idle('Pohni telefónom do strán. Keď sa určí mierka, namier kruh na podlahu a ulož prvý pohľad.');return
  }
  if(d.step===1){
@@ -294,6 +302,7 @@ function before(renderer){
  requested=false;prev=performance.now()
  try{
  let el=renderer.domElement,scale=Math.min(1,720/Math.max(el.width,el.height)),w=Math.round(el.width*scale),h=Math.round(el.height*scale)
+ if(Math.abs((el.width/el.height)/(el.clientWidth/el.clientHeight)-1)>.05)throw Error('Obraz sa prispôsobuje. Skús znova po otočení telefónu.')
  let tmp=document.createElement('canvas');tmp.width=w;tmp.height=h
  let ctx=tmp.getContext('2d');ctx.drawImage(el,0,0,w,h)
  let rgba=ctx.getImageData(0,0,w,h).data
@@ -306,7 +315,7 @@ function before(renderer){
  if(camera.position.y<.15||!mid||camera.position.distanceTo(mid)>4)throw Error('Pohni telefónom do strán a namier viac nadol na podlahu.')
  mid.y=.15
  }
- worker.postMessage({mode,w,h,rgba,p,k},[rgba.buffer])
+ $('engine').textContent=$('engine').textContent.split(' · ')[0]+' · '+w+'×'+h;worker.postMessage({mode,w,h,rgba,p,k},[rgba.buffer])
  }catch(e){idle(e.message)}
 }
 function start(){
@@ -334,9 +343,13 @@ $('primary').onclick=async()=>{
  await script('https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js')
  await script('https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js',true)
  if(!window.XR8)await new Promise((ok,fail)=>{window.addEventListener('xrloaded',ok,{once:true});setTimeout(()=>fail(Error('XR8 sa nenačítal.')),18000)})
+ await script('https://cdn.jsdelivr.net/npm/@8thwall/xrextras@1/dist/xrextras.js')
  document.body.classList.add('ar')
+ const canvas=$('video'),ratio=Math.min(2,window.devicePixelRatio||1)
+ canvas.width=Math.round(canvas.clientWidth*ratio)
+ canvas.height=Math.round(canvas.clientHeight*ratio)
  XR8.XrController.configure({scale:'absolute',disableWorldTracking:false})
- XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),{name:'drift-lab',onStart:start,onException:e=>say('XR8 · '+(e?.message||'Skontroluj kameru a povolenia.'))}])
+ XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),XRExtras.FullWindowCanvas.pipelineModule(),{name:'drift-lab',onStart:start,onException:e=>say('XR8 · '+(e?.message||'Skontroluj kameru a povolenia.'))}])
  await XR8.run({canvas:$('video')})
  }catch(e){say('AR · '+e.message+' Potom stlač Reset.')}
 }
