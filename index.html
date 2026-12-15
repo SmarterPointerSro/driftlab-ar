@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>Drift Lab · 3D · 2.4</title>
+<title>Drift Lab · 3D · 2.5</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#e8f4ff;background:#08121b;font:15px/1.45 system-ui}main{max-width:620px;margin:auto;padding:20px;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px}
 header,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:21px;letter-spacing:-.7px}em{color:#67efbf;font-style:normal}small,#engine{color:#b4cad6;font:12px monospace}
@@ -45,12 +45,7 @@ body.ar #msg{font-size:12px;line-height:1.35}
  body.ar section{width:47%;max-height:95%;align-self:flex-end}
  body.ar nav button{padding:10px 4px}
 }
-#fit,#duration{display:none}
-body.ar #frame{position:fixed;left:var(--vx);top:var(--vy);width:var(--vw);height:var(--vh);overflow:hidden;background:#03080c;pointer-events:none}
-body.ar #frame #video{position:absolute!important;right:auto!important;bottom:auto!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:none!important}
-body.ar header{grid-template-columns:1fr auto auto}
-body.ar #fit{display:block;color:#a6e8ff;font-size:12px;padding:10px 9px}
-body.ar #engine{display:none}
+#duration{display:none}
 body.mapped #duration{display:block}
 body.mapped .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
 body.mapped .stats div{padding:5px}
@@ -60,15 +55,15 @@ body.mapped .stats strong{font-size:clamp(11px,3.2vw,15px)}
 @media (max-width:350px),(orientation:landscape) and (max-height:520px){
 body.ar header{gap:3px;padding:4px}
 body.ar header b{font-size:13px}
-body.ar header button#fit,body.ar header button#reset{font-size:11px;padding:10px 5px}
+body.ar header button#reset{font-size:11px;padding:10px 5px}
 body.mapped .stats strong{font-size:11px}
 body.mapped .stats small{font-size:10px}
 }
 </style></head>
-<body><div id="frame"><canvas id="video"></canvas></div><main>
-<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v2.4</span><button id="fit" aria-pressed="false">Celý záber</button><button id="reset">Nová mapa</button></header>
+<body><canvas id="video"></canvas><main>
+<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v2.5</span><button id="reset">Nová mapa</button></header>
 <div id="intro"><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
-<ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí smer. Kocka sa zobrazí až po rekonštrukcii podlahy a PnP. Potom ju môžeš premiestniť ťuknutím.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>COLMAP vytvorí mapu iba z obrázkov. Potom ju zarovná s 8th Wall cez Sim(3). Po 8. fotke nechaj miesto v zábere pre automatické zarovnanie cez PnP. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol></div>
+<ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí smer. Kocka sa zobrazí až po rekonštrukcii podlahy a PnP. Potom ju môžeš premiestniť ťuknutím.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>COLMAP vytvorí mapu iba z obrázkov. Potom ju zarovná s 8th Wall cez Sim(3). Po 8. fotke nechaj miesto v zábere. Po reštarte pohni telefónom mierne do strán a zastav. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" checked id="fresh" style="width:20px;height:20px;accent-color:#68efbf"> Reštartovať 8th Wall po SfM</label><small>Mapa a kotva zostanú uložené. Vypnutím otestuješ pôvodné zarovnanie 2.1.</small></div>
 <section><div id="tools"><button id="proxyToggle" aria-pressed="true">● Proxy</button><button id="inlierToggle" aria-pressed="true">● Inliery</button><button id="restart">Reset 8th</button></div><div id="progress"><span id="counter">0 / 8</span><div id="steps"></div></div><div class="stats"><div><small id="label">3D body</small><strong id="points">—</strong></div><div><small>Inliery</small><strong id="inliers">—</strong></div><div><small>RMS · px</small><strong id="rms">—</strong></div><div id="duration"><small>Čas · ms</small><strong id="ms">—</strong></div></div>
 <details id="diag" hidden><summary id="quality"></summary><div id="times"></div><div id="dims"></div><div id="rows"></div></details><p role="status" id="msg">Reset 8th zachová mapu. Nová mapa alebo obnovenie stránky ju vymaže.</p>
 <nav><button id="undo" hidden>Späť</button><button id="primary">Spustiť AR</button><button id="test">Test 3D</button><button id="auto">Auto vyp.</button></nav>
@@ -465,44 +460,12 @@ self.onmessage=async({data:f})=>{
 const $=id=>document.getElementById(id),say=s=>$('msg').textContent=s
 let workerReady=false,worker,mode=0,scene,camera,box,ghost,anchor,requested=false,busy=false,auto=false,timeout,first,goal,goalQ,prev=0
 let root,blue,yellow,cloud=[],rebind=false,restarting=false,epoch=0,liveSession=false,automaticBefore=false
-let sourceW=0,sourceH=0,cover=false
-// Match the render buffer to the actual camera feed. Only CSS zooms the combined
-// video and 3D overlay. The image used for SfM never changes when toggling zoom.
-function fitVideo(){
- const frame=$('frame'),canvas=$('video')
- if(!frame||!canvas||!document.body.classList.contains('ar'))return
- let w=frame.clientWidth,h=frame.clientHeight
- if(!w||!h)return
- let sw=sourceW||w,sh=sourceH||h
- if((sw>sh)!==(w>h))[sw,sh]=[sh,sw]
- const z=cover?Math.max(w/sw,h/sh):Math.min(w/sw,h/sh)
- const rw=sw*z,rh=sh*z
- canvas.style.setProperty('width',rw+'px','important')
- canvas.style.setProperty('height',rh+'px','important')
- canvas.style.setProperty('left',(w-rw)/2+'px','important')
- canvas.style.setProperty('top',(h-rh)/2+'px','important')
- let scale=sourceW?Math.min(1,1920/Math.max(sw,sh)):Math.min(devicePixelRatio||1,2)
- let bw=Math.round(sw*scale),bh=Math.round(sh*scale)
- if(canvas.width!==bw)canvas.width=bw
- if(canvas.height!==bh)canvas.height=bh
- let crop=Math.round(100*(1-Math.min(1,w/rw)*Math.min(1,h/rh)))
- $('fit').textContent=cover?'Výplň · −'+crop+' %':'Celý záber'
- $('fit').setAttribute('aria-pressed',String(cover))
- $('dims').textContent=(sourceW?sw+'×'+sh:'…')+' → '+bw+'×'+bh
-}
-function resizeVideo({videoWidth,videoHeight}={}){
- if(videoWidth>0&&videoHeight>0){sourceW=videoWidth;sourceH=videoHeight}
- fitVideo()
-}
-$('fit').onclick=()=>{cover=!cover;fitVideo()}
-
 function viewport(){
  const v=window.visualViewport
  const w=Math.min(innerWidth,v?.width||innerWidth,document.documentElement.clientWidth||innerWidth)
  const h=Math.min(innerHeight,v?.height||innerHeight)
  for(const [key,value] of Object.entries({vw:w,vh:h,vx:v?.offsetLeft||0,vy:v?.offsetTop||0}))
    document.documentElement.style.setProperty('--'+key,value+'px')
- fitVideo()
 }
 viewport()
 window.addEventListener('resize',viewport)
@@ -582,13 +545,20 @@ function place(d){
    idle('Korekcia '+(100*target.distanceTo(ghost.position)).toFixed(1)+' cm · '+(goalQ.clone().multiply(baseQ).angleTo(ghost.quaternion)*180/Math.PI).toFixed(1)+'°')
  }else idle(chooseSpot)
 }
+let firstBind=false
 function sessionReady(){
  restarting=false;liveSession=true
  $('restart').disabled=false
  $('auto').disabled=false
  prev=performance.now()+800
  setAuto(automaticBefore)
- idle('Pohni telefónom do strán pre odhad mierky. Namier na pôvodné miesto a zarovnaj.' )
+ idle('Pohni telefónom do strán pre odhad mierky. Namier na pôvodné miesto a zarovnaj.')
+ if(firstBind){
+   firstBind=false
+   const gen=epoch
+   say('Mapa uložená. Pohni telefónom mierne do strán a zastav. PnP sa spustí automaticky.')
+   setTimeout(()=>{if(gen===epoch&&liveSession&&rebind&&!busy)capture()},2800)
+ }
 }
 function failed(e){
  restarting=false;liveSession=false;setAuto(false)
@@ -598,16 +568,19 @@ function failed(e){
 async function runXR(){
  const generation=epoch
  viewport()
- const canvas=$('video')
+ const canvas=$('video'),ratio=Math.min(2,window.devicePixelRatio||1)
+ canvas.width=Math.round(canvas.clientWidth*ratio)
+ canvas.height=Math.round(canvas.clientHeight*ratio)
  XR8.XrController.configure({scale:'absolute',disableWorldTracking:false})
- XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),{name:'camera-frame',onAttach:resizeVideo,onVideoSizeChange:resizeVideo,onDeviceOrientationChange:viewport},{
- name:'drift-lab',onStart:info=>{if(generation===epoch){resizeVideo(info);start()}},onException:e=>{if(generation===epoch)failed(e)}
+ XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),XRExtras.FullWindowCanvas.pipelineModule(),{
+ name:'drift-lab',onStart:()=>{if(generation===epoch)start()},onException:e=>{if(generation===epoch)failed(e)}
  }])
  await XR8.run({canvas})
 }
-$('restart').onclick=async()=>{
+$('restart').onclick=()=>restartXR(false)
+async function restartXR(initial){
  if(mode!==8||restarting)return
- restarting=true;rebind=true;epoch++
+ firstBind=initial;restarting=true;rebind=true;epoch++
  if(liveSession)automaticBefore=auto
  setAuto(false);liveSession=false;requested=false;busy=true;clearTimeout(timeout)
  $('restart').disabled=$('primary').disabled=$('auto').disabled=true
@@ -673,7 +646,7 @@ function result({data:d}){
  if(d.error&&!workerReady){say('Chyba COLMAP WASM. Skontroluj internet a stlač Nová mapa.');return}
  if(d.error){$('inliers').textContent=$('rms').textContent='—';idle(rebind?'Mapa uložená. Namier na pôvodný záber a stlač Pripojiť mapu. '+d.error:d.error);return}
  if(d.ready){workerReady=true;
- $('engine').textContent=d.backend+' · 2.4';$('primary').onclick=capture
+ $('engine').textContent=d.backend+' · 2.5';$('primary').onclick=capture
  idle('Pohni telefónom do strán. Keď sa určí mierka, namier kruh na podlahu a ulož prvý pohľad.');return
  }
  if(d.step===1){
@@ -685,7 +658,7 @@ function result({data:d}){
  if(d.step===2){
    mode=8;cloud=d.xyz;setBase(d.surface);populate(blue,cloud);showLayers();$('label').textContent='3D body';$('points').textContent=d.n
    document.body.classList.add('mapped')
-   // The eight camera poses may be stale by the time the mapper returns.
+   // Wait for a fresh XR session unless the original Sim(3) mode is selected.
    // Keep the map fixed and register a fresh frame before showing any overlay.
    rebind=true;root.visible=ghost.visible=false;goal=goalQ=null
    $('inliers').textContent=$('rms').textContent='—'
@@ -695,9 +668,13 @@ function result({data:d}){
      const r=d.rows.find(a=>a.id===i+1)
      return '#'+(i+1)+'   '+(r?r.cm.toFixed(2)+' cm    '+r.deg.toFixed(2)+'°':'nezaregistrovaná')
    }).join('\n')
-   idle('Mapa je hotová.')
-   capture()
-   say('Pripájam mapu cez PnP. Drž pôvodné miesto v zábere.')
+   if($('fresh').checked){
+     restartXR(true)
+   }else{
+     rebind=false;root.visible=true
+     if(anchor)reference()
+     idle(anchor?'Zarovnané cez Sim(3) ako vo verzii 2.1. Korekciu spustíš cez PnP.':chooseSpot)
+   }
    return
  }
  place(d)
@@ -726,6 +703,7 @@ function before(renderer){
  let k={fx:w*P[0]/2,fy:h*P[5]/2,cx:w*(1-P[8])/2,cy:h*(1+P[9])/2}
  let p={R:[[V[0],V[4],V[8]],[-V[1],-V[5],-V[9]],[-V[2],-V[6],-V[10]]],t:[V[12],-V[13],-V[14]]}
  if(!mode)first.k=k
+ $('dims').textContent='Snímka '+w+'×'+h+' · XR '+epoch
  worker.postMessage({epoch,mode,w,h,rgba,p,k,base:first.k},[rgba.buffer])
  }catch(e){idle(e.message)}
 }
@@ -758,7 +736,7 @@ $('primary').onclick=async()=>{
  await script('https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js')
  await script('https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js',true)
  if(!window.XR8)await new Promise((ok,fail)=>{window.addEventListener('xrloaded',ok,{once:true});setTimeout(()=>fail(Error('XR8 sa nenačítal.')),18000)})
-
+ await script('https://cdn.jsdelivr.net/npm/@8thwall/xrextras@1/dist/xrextras.js')
  document.body.classList.add('ar')
  await runXR()
  }catch(e){say('AR · '+e.message+' Potom stlač Nová mapa.')}
