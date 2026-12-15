@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>Drift Lab · 3D · 2.0</title>
+<title>Drift Lab · 3D · 2.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#e8f4ff;background:#08121b;font:15px/1.45 system-ui}main{max-width:620px;margin:auto;padding:20px;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px}
 header,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:21px;letter-spacing:-.7px}em{color:#67efbf;font-style:normal}small,#engine{color:#b4cad6;font:12px monospace}
@@ -17,13 +17,41 @@ body.ar section{padding:9px;background:#08121bd9}body.ar .stats div{padding:4px 
 body.ar #msg{font-size:13px;margin:6px 0;min-height:0}body.ar #engine{font-size:11px}
 @media (max-height:520px){body.ar main{max-width:none}body.ar section{width:42%;align-self:flex-end}body.ar header{align-self:flex-start;gap:14px}body.ar button{padding:8px}body.ar .stats div{padding:3px}}
 #progress,#undo{display:none}body.ar #progress{display:flex;align-items:center;gap:10px;font:12px monospace;margin:0 0 8px}#steps{display:flex;gap:4px;flex:1}#steps i{height:5px;border-radius:4px;background:#38515f;flex:1}#steps i.done{background:#68efbf}body.ar:not(.mapped) #undo:not([hidden]){display:block}
-details{font:12px/1.6 monospace;padding-top:6px;color:#95fbd6}summary{cursor:pointer}#rows{max-height:14vh;overflow:auto;white-space:pre;color:white}</style></head>
+details{font:12px/1.6 monospace;padding-top:6px;color:#95fbd6}summary{cursor:pointer}#rows{max-height:14vh;overflow:auto;white-space:pre;color:white}html,body{margin:0;max-width:100%;-webkit-text-size-adjust:100%}
+body.ar main,body.ar main *{box-sizing:border-box!important;min-width:0}
+body.ar main{width:var(--vw)!important;height:var(--vh)!important;max-width:none!important;max-height:100dvh;inset:auto!important;left:var(--vx)!important;top:var(--vy)!important;margin:0!important;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));align-items:center;gap:6px}
+body.ar header,body.ar section{width:100%;max-width:580px;flex-shrink:0;overflow-wrap:anywhere}
+body.ar section{max-height:calc(var(--vh) - 88px - env(safe-area-inset-bottom) - env(safe-area-inset-top));overflow:auto;overscroll-behavior:contain}
+body.ar header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px}
+body.ar #engine{font:10px/1.3 monospace;text-align:center}
+body.ar #reset{font-size:12px;padding:10px}
+body.ar .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+body.ar .stats div{padding:5px 7px}
+body.ar nav{gap:6px}
+body.ar nav button{padding:13px 6px}
+body.mapped #progress,#tools{display:none}
+body.mapped #tools{display:grid;grid-template-columns:1fr 1fr 1.16fr;gap:5px;margin-bottom:6px}
+#tools button{padding:10px 3px;font-size:12px;white-space:nowrap}
+#tools button[aria-pressed=false]{opacity:.64}
+#tools button[aria-pressed=true]{background:#213949}
+#proxyToggle[aria-pressed=true]{color:#61cfff}
+#inlierToggle[aria-pressed=true]{color:#ffdc5a}
+#restart{color:#ffd4b1;background:#4b3329}
+body.mapped main:after{display:none}
+body.ar #msg{font-size:12px;line-height:1.35}
+@media (orientation:landscape) and (max-height:530px){
+ body.ar main{align-items:flex-end;justify-content:center}
+ body.ar header{position:absolute;top:8px;left:max(8px,env(safe-area-inset-left));width:42%}
+ body.ar section{width:47%;max-height:95%;align-self:flex-end}
+ body.ar nav button{padding:10px 4px}
+}
+</style></head>
 <body><canvas id="video"></canvas><main>
-<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v2.0</span><button id="reset">Reset</button></header>
+<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v2.1</span><button id="reset">Nová mapa</button></header>
 <div id="intro"><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
 <ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí kotvu.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>COLMAP vytvorí mapu iba z obrázkov. Potom ju zarovná s 8th Wall cez Sim(3). Každý ďalší záber sa zarovná voči nej cez PnP. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol></div>
-<section><div id="progress"><span id="counter">0 / 8</span><div id="steps"></div></div><div class="stats"><div><small id="label">3D body</small><strong id="points">—</strong></div><div><small>Inliery</small><strong id="inliers">—</strong></div><div><small>RMS · px</small><strong id="rms">—</strong></div></div>
-<details id="diag" hidden><summary id="quality"></summary><div id="rows"></div></details><p role="status" id="msg">Snímky a mapa ostanú v pamäti prehliadača do resetu.</p>
+<section><div id="tools"><button id="proxyToggle" aria-pressed="true">● Proxy</button><button id="inlierToggle" aria-pressed="true">● Inliery</button><button id="restart">Reset 8th</button></div><div id="progress"><span id="counter">0 / 8</span><div id="steps"></div></div><div class="stats"><div><small id="label">3D body</small><strong id="points">—</strong></div><div><small>Inliery</small><strong id="inliers">—</strong></div><div><small>RMS · px</small><strong id="rms">—</strong></div></div>
+<details id="diag" hidden><summary id="quality"></summary><div id="rows"></div></details><p role="status" id="msg">Reset 8th zachová mapu. Nová mapa alebo obnovenie stránky ju vymaže.</p>
 <nav><button id="undo" hidden>Späť</button><button id="primary">Spustiť AR</button><button id="test">Test 3D</button><button id="auto">Auto vyp.</button></nav>
 </section>
 <footer>8th Wall · Three.js · COLMAP WASM · P3P + RANSAC<br>Test používa syntetické dáta. Mierka závisí od trackingu a RMS meria reprojekciu. Knižnice sa načítavajú z jsDelivr.</footer></main>
@@ -133,7 +161,7 @@ function pnp(data,k){
  const U=best.map(m=>m.u),avg=mul(U.reduce(add),1/U.length),V=U.map(x=>sub(x,avg))
  let [[xx,xy],[yx,yy]]=mm(tr(V),V)
  if(!Number.isFinite(rms)||cells.size<5||best.length<data.length*.3||rms>2.4||(xx*yy-xy*yx)/((xx+yy)*V.length)<220)return null
- return {p,rms,n:best.length}
+ return {p,rms,n:best.length,xyz:best.map(m=>m.X)}
 }
 function verify(){
  const k={fx:520,fy:515,cx:240,cy:320},a={p:{R:I(),t:[0,0,0]},k},b={p:{R:rot([0,.07,0]),t:[-.34,.02,.01]},k}
@@ -278,13 +306,14 @@ function addPhoto(f,feats){
  const rec=reconstruct(views.map(v=>v.feats),v.w,v.h,views.map(v=>v.matches))
  const pairs=rec.poses.flatMap((p,id)=>p?[{id:id+1,a:inv(p),b:inv(views[id].p)}]:[])
  const T=align(pairs)
- let banks=views.map(()=>[])
+ let banks=views.map(()=>[]),xyz=[]
  for(let pt of rec.cloud){
    let X=act(T,mul(pt.X,T.s))
+   xyz.push(X)
    for(let [i,j] of pt.obs)banks[i].push({X,d:views[i].feats[j].d})
  }
  proxy=banks;calibration=rec.k;frames.length=0
- return {step:2,n:rec.cloud.length,registered:rec.n,cm:T.cm,deg:T.deg,rows:T.rows,scale:T.s,focal:rec.k.fx}
+ return {step:2,xyz,n:rec.cloud.length,registered:rec.n,cm:T.cm,deg:T.deg,rows:T.rows,scale:T.s,focal:rec.k.fx}
 }
 function localize(feats,k){
  // Vote across the eight descriptor banks and enforce unique landmark and pixel correspondences.
@@ -349,19 +378,126 @@ self.onmessage=async({data:f})=>{
    frames.pop()
    postMessage({step:1,index:frames.length,n:frames.at(-1)?.feats.length||0,undo:true});return
  }
- if(!M)throw Error("COLMAP sa nenačítal. Skontroluj internet a stlač Reset.")
+ if(!M)throw Error("COLMAP sa nenačítal. Skontroluj internet a stlač Nová mapa.")
  const feats=sift(f)
  if(feats.length<24)throw Error('Málo detailov. Skús lepšie osvetlené miesto s textúrou.')
  if(!proxy){postMessage(addPhoto(f,feats));return}
- let r=localize(feats,calibration)
- postMessage({step:3,n:r.n,rms:r.rms,total:r.total,fix:compose(inv(f.p),r.p)})
- }catch(e){postMessage({error:e.message})}
+ // Transfer COLMAP calibration across changes to the viewport crop.
+ let sx=f.k.fx/f.base.fx,sy=f.k.fy/f.base.fy
+ let r=localize(feats,{fx:calibration.fx*sx,fy:calibration.fy*sy,cx:f.k.cx+(calibration.cx-f.base.cx)*sx,cy:f.k.cy+(calibration.cy-f.base.cy)*sy})
+ postMessage({step:3,epoch:f.epoch,xyz:r.xyz,n:r.n,rms:r.rms,total:r.total,fix:compose(inv(f.p),r.p)})
+ }catch(e){postMessage({epoch:f.epoch,error:e.message})}
 }
 </script>
 <script>
 const $=id=>document.getElementById(id),say=s=>$('msg').textContent=s
 let workerReady=false,worker,mode=0,scene,camera,box,ghost,anchor,mid,requested=false,busy=false,auto=false,timeout,first,goal,goalQ,prev=0
-$('reset').onclick=()=>location.reload()
+let root,blue,yellow,cloud=[],rebind=false,restarting=false,epoch=0,liveSession=false,automaticBefore=false
+function viewport(){
+ const v=window.visualViewport
+ const w=Math.min(innerWidth,v?.width||innerWidth,document.documentElement.clientWidth||innerWidth)
+ const h=Math.min(innerHeight,v?.height||innerHeight)
+ for(const [key,value] of Object.entries({vw:w,vh:h,vx:v?.offsetLeft||0,vy:v?.offsetTop||0}))
+   document.documentElement.style.setProperty('--'+key,value+'px')
+}
+viewport()
+window.addEventListener('resize',viewport)
+window.visualViewport?.addEventListener('resize',viewport)
+window.visualViewport?.addEventListener('scroll',viewport)
+function pointsLayer(size,color,order){
+ const g=new THREE.BufferGeometry()
+ const material=new THREE.ShaderMaterial({
+   transparent:true,depthWrite:false,depthTest:false,
+   uniforms:{tint:{value:new THREE.Vector3(...color)},diameter:{value:size}},
+   vertexShader:'uniform float diameter;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=diameter;}',
+   fragmentShader:'uniform vec3 tint;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(r>.36?vec3(.035,.07,.10):tint,.94);}'
+ })
+ const mesh=new THREE.Points(g,material)
+ mesh.renderOrder=order;mesh.frustumCulled=false;root.add(mesh)
+ return mesh
+}
+function populate(mesh,xyz){
+ const g=new THREE.BufferGeometry()
+ g.setAttribute('position',new THREE.Float32BufferAttribute(xyz.flat(),3))
+ mesh.geometry.dispose();mesh.geometry=g
+}
+function showLayers(){
+ if(!root)return
+ blue.visible=$('proxyToggle').ariaPressed==='true'
+ yellow.visible=$('inlierToggle').ariaPressed==='true'
+}
+for(let id of ['proxyToggle','inlierToggle']){
+ const el=$(id)
+ el.onclick=()=>{el.ariaPressed=el.ariaPressed==='true'?'false':'true';showLayers()}
+}
+function setAuto(v){
+ auto=v;$('auto').classList.toggle('on',v);$('auto').textContent=v?'Auto zap.':'Auto vyp.'
+}
+function place(d){
+ const {R,t}=d.fix
+ goal=new THREE.Vector3(...t)
+ goalQ=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(...R[0],0,...R[1],0,...R[2],0,0,0,0,1))
+ const target=anchor.clone().applyQuaternion(goalQ).add(goal)
+ populate(yellow,d.xyz)
+ $('inliers').textContent=d.n+'/'+d.total;$('rms').textContent=d.rms.toFixed(2)
+ if(rebind){
+   // First valid camera pair after restart fixes map -> new XR world at the captured timestamp.
+   root.position.copy(goal);root.quaternion.copy(goalQ)
+   ghost.position.copy(target);ghost.quaternion.copy(goalQ)
+   root.visible=ghost.visible=box.visible=true
+   rebind=false
+   idle('Mapa znova zarovnaná. Oranžový obrys označuje novú referenciu.')
+ }else{
+   idle('Korekcia '+(100*target.distanceTo(ghost.position)).toFixed(1)+' cm · '+(goalQ.angleTo(ghost.quaternion)*180/Math.PI).toFixed(1)+'°')
+ }
+}
+function sessionReady(){
+ restarting=false;liveSession=true
+ $('restart').disabled=false
+ $('auto').disabled=false
+ prev=performance.now()+800
+ setAuto(automaticBefore)
+ idle('Pohni telefónom do strán pre odhad mierky. Namier na pôvodné miesto a zarovnaj.' )
+}
+function failed(e){
+ restarting=false;liveSession=false;setAuto(false)
+ $('restart').disabled=false;$('primary').disabled=$('auto').disabled=true
+ say('8th Wall · '+(e?.message||'Kamera sa nespustila.')+' Skús Reset 8th.')
+}
+async function runXR(){
+ const generation=epoch
+ viewport()
+ const canvas=$('video'),ratio=Math.min(2,window.devicePixelRatio||1)
+ canvas.width=Math.round(canvas.clientWidth*ratio)
+ canvas.height=Math.round(canvas.clientHeight*ratio)
+ XR8.XrController.configure({scale:'absolute',disableWorldTracking:false})
+ XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),XRExtras.FullWindowCanvas.pipelineModule(),{
+ name:'drift-lab',onStart:()=>{if(generation===epoch)start()},onException:e=>{if(generation===epoch)failed(e)}
+ }])
+ await XR8.run({canvas})
+}
+$('restart').onclick=async()=>{
+ if(mode!==8||restarting)return
+ restarting=true;rebind=true;epoch++
+ if(liveSession)automaticBefore=auto
+ setAuto(false);liveSession=false;requested=false;busy=true;clearTimeout(timeout)
+ $('restart').disabled=$('primary').disabled=$('auto').disabled=true
+ $('inliers').textContent=$('rms').textContent='—'
+ $('diag').open=false
+ goal=goalQ=null
+ root.visible=ghost.visible=false
+ say('Reštartujem 8th Wall. 3D mapa ostáva uložená.')
+ try{
+   scene.onBeforeRender=()=>{}
+   await XR8.stop()
+   XR8.clearCameraPipelineModules()
+   for(let obj of [root,ghost]){obj.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});obj.removeFromParent()}
+   const canvas=document.createElement('canvas');canvas.id='video';$('video').replaceWith(canvas)
+   await runXR()
+ }catch(e){failed(e)}
+}
+
+$('reset').onclick=()=>{if(!mode||confirm('Vymazať snímky a celú mapu? Na zachovanie mapy použi Reset 8th.'))location.reload()}
 $('test').onclick=()=>{
  try{
  const r=verify()
@@ -377,7 +513,7 @@ function script(src,xr=false){
 }
 function idle(text){
  clearTimeout(timeout);requested=false;busy=false;$('primary').disabled=false
- $('primary').textContent=mode===8?'Zarovnať PnP':'Odfotiť '+(mode+1)+' / 8'
+ $('primary').textContent=mode===8?(rebind?'Pripojiť mapu':'Zarovnať PnP'):'Odfotiť '+(mode+1)+' / 8'
  $('undo').hidden=mode===0||mode===8
  $('undo').disabled=false
  $('counter').textContent=mode===8?'Mapa · 8/8':'Fotky · '+mode+'/8'
@@ -394,13 +530,15 @@ function capture(){
  if(!auto)say(mode===7?'Spúšťam globálne SfM…':'Spracúvam snímku…')
  timeout=setTimeout(()=>{if(requested)idle('Kamera nedodala snímku. Skús znova.')},4500)
 }
-$('auto').onclick=()=>{auto=!auto;$('auto').classList.toggle('on',auto);$('auto').textContent=auto?'Auto zap.':'Auto vyp.'}
+$('auto').onclick=()=>setAuto(!auto)
 function result({data:d}){
+ if(d.epoch!==undefined&&d.epoch!==epoch)return
+ if(d.error&&mode===8)populate(yellow,[])
  if(d.progress){say(d.progress);return}
- if(d.error&&!workerReady){say('Chyba COLMAP WASM. Skontroluj internet a stlač Reset.');return}
- if(d.error){$('inliers').textContent=$('rms').textContent='—';idle(d.error);return}
+ if(d.error&&!workerReady){say('Chyba COLMAP WASM. Skontroluj internet a stlač Nová mapa.');return}
+ if(d.error){$('inliers').textContent=$('rms').textContent='—';idle(rebind?'Čakám na zarovnanie. '+d.error:d.error);return}
  if(d.ready){workerReady=true;
- $('engine').textContent=d.backend+' · 2.0';$('primary').onclick=capture
+ $('engine').textContent=d.backend+' · 2.1';$('primary').onclick=capture
  idle('Pohni telefónom do strán. Keď sa určí mierka, namier kruh na podlahu a ulož prvý pohľad.');return
  }
  if(d.step===1){
@@ -411,7 +549,7 @@ function result({data:d}){
    idle((d.undo?'Posledná fotka odstránená. ':d.valid?d.valid+' platných dvojíc. ':'')+(mode?'Posuň sa po oblúku o 12–20 cm. Drž rovnaké miesto v zábere a zastav.':'Namier stred na podlahu pri členitom objekte.'));return
  }
  if(d.step===2){
-   mode=8;$('label').textContent='3D body';$('points').textContent=d.n
+   mode=8;cloud=d.xyz;populate(blue,cloud);showLayers();$('label').textContent='3D body';$('points').textContent=d.n
    document.body.classList.add('mapped');ghost.visible=true
    $('diag').hidden=false
    $('quality').textContent='SfM '+d.registered+'/8 · medián '+d.cm.toFixed(1)+' cm / '+d.deg.toFixed(2)+'°'
@@ -421,15 +559,14 @@ function result({data:d}){
    }).join('\n')
    idle('Mapa je hotová. Odchýlky porovnávajú SfM a XR. Po návrate stlač Zarovnať PnP alebo zapni Auto.');return
  }
- let {R,t}=d.fix
- let target=act(d.fix,anchor.toArray())
- goal=new THREE.Vector3(...target)
- goalQ=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(...R[0],0,...R[1],0,...R[2],0,0,0,0,1))
- $('inliers').textContent=d.n+'/'+d.total;$('rms').textContent=d.rms.toFixed(2)
- idle('Korekcia kotvy '+(100*goal.distanceTo(anchor)).toFixed(1)+' cm · '+(goalQ.angleTo(ghost.quaternion)*180/Math.PI).toFixed(1)+'°. Oranžový obrys ostáva na pôvodnom mieste.')
+ place(d)
 }
 function before(renderer){
- if(goal){box.position.lerp(goal,.20);box.quaternion.slerp(goalQ,.20)}
+ if(!liveSession)return
+ if(goal){root.position.lerp(goal,.20);root.quaternion.slerp(goalQ,.20);root.updateMatrixWorld(true)}
+ const ratio=renderer.domElement.width/Math.max(1,renderer.domElement.clientWidth)
+ blue.material.uniforms.diameter.value=4*ratio
+ yellow.material.uniforms.diameter.value=8*ratio
  if(auto&&!busy&&performance.now()-prev>2200)capture()
  if(!requested)return
  requested=false;prev=performance.now()
@@ -437,7 +574,7 @@ function before(renderer){
  let el=renderer.domElement,scale=Math.min(1,720/Math.max(el.width,el.height)),w=Math.round(el.width*scale),h=Math.round(el.height*scale)
  if(Math.abs((el.width/el.height)/(el.clientWidth/el.clientHeight)-1)>.05)throw Error('Obraz sa prispôsobuje. Skús znova po otočení telefónu.')
  if(!mode)first={w,h}
- if(first&&mode){
+ if(first&&mode&&mode<8){
    if(Math.abs(w/h-first.w/first.h)>.015)throw Error('Obnov pôvodnú orientáciu a veľkosť okna.')
    w=first.w;h=first.h
  }
@@ -447,13 +584,14 @@ function before(renderer){
  let P=camera.projectionMatrix.elements,V=camera.matrixWorldInverse.elements
  let k={fx:w*P[0]/2,fy:h*P[5]/2,cx:w*(1-P[8])/2,cy:h*(1+P[9])/2}
  let p={R:[[V[0],V[4],V[8]],[-V[1],-V[5],-V[9]],[-V[2],-V[6],-V[10]]],t:[V[12],-V[13],-V[14]]}
+ if(!mode)first.k=k
  if(!mode){
  let raycaster=new THREE.Raycaster();raycaster.setFromCamera(new THREE.Vector2(),camera)
  mid=raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
  if(camera.position.y<.15||!mid||camera.position.distanceTo(mid)>4)throw Error('Pohni telefónom do strán a namier viac nadol na podlahu.')
  mid.y=.15
  }
- $('engine').textContent=$('engine').textContent.split(' · ')[0]+' · '+w+'×'+h;worker.postMessage({mode,w,h,rgba,p,k},[rgba.buffer])
+ $('engine').textContent=$('engine').textContent.split(' · ')[0]+' · '+w+'×'+h;worker.postMessage({epoch,mode,w,h,rgba,p,k,base:first.k},[rgba.buffer])
  }catch(e){idle(e.message)}
 }
 function start(){
@@ -462,12 +600,16 @@ function start(){
  box=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x39e8ac,transparent:true,opacity:.48}))
  box.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x6affd6})))
  ghost=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0xff904d,depthTest:false}))
- ghost.renderOrder=3;box.visible=ghost.visible=false;scene.add(box,ghost)
+ ghost.renderOrder=3;box.visible=ghost.visible=false;root=new THREE.Group();root.add(box);scene.add(root,ghost)
+ blue=pointsLayer(4,[.15,.72,1],4);yellow=pointsLayer(8,[1,.83,.08],5)
+ populate(blue,cloud);populate(yellow,[]);showLayers();root.visible=!rebind
+ liveSession=true
  scene.onBeforeRender=before
  XR8.XrController.updateCameraProjectionMatrix({origin:{x:0,y:1.5,z:0},facing:{x:0,y:0,z:0,w:1}})
+ if(worker&&mode===8){box.position.copy(anchor);sessionReady();return}
  say('Načítavam SIFT…')
  worker=new Worker(URL.createObjectURL(new Blob([$('math').textContent,'\n',$('worker').textContent],{type:'text/javascript'})),{type:'module'})
- worker.onmessage=result;worker.onerror=e=>{auto=false;say('Worker · '+(e.message||'chyba pri spustení. Stlač Reset.'))}
+ worker.onmessage=result;worker.onerror=e=>{auto=false;say('Worker · '+(e.message||'chyba pri spustení. Stlač Nová mapa.'))}
  worker.postMessage({init:true})
 }
 $('primary').onclick=async()=>{
@@ -483,13 +625,8 @@ $('primary').onclick=async()=>{
  if(!window.XR8)await new Promise((ok,fail)=>{window.addEventListener('xrloaded',ok,{once:true});setTimeout(()=>fail(Error('XR8 sa nenačítal.')),18000)})
  await script('https://cdn.jsdelivr.net/npm/@8thwall/xrextras@1/dist/xrextras.js')
  document.body.classList.add('ar')
- const canvas=$('video'),ratio=Math.min(2,window.devicePixelRatio||1)
- canvas.width=Math.round(canvas.clientWidth*ratio)
- canvas.height=Math.round(canvas.clientHeight*ratio)
- XR8.XrController.configure({scale:'absolute',disableWorldTracking:false})
- XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),XRExtras.FullWindowCanvas.pipelineModule(),{name:'drift-lab',onStart:start,onException:e=>say('XR8 · '+(e?.message||'Skontroluj kameru a povolenia.'))}])
- await XR8.run({canvas:$('video')})
- }catch(e){say('AR · '+e.message+' Potom stlač Reset.')}
+ await runXR()
+ }catch(e){say('AR · '+e.message+' Potom stlač Nová mapa.')}
 }
 </script></body></html>
 
