@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>Drift Lab · 3D · 2.3</title>
+<title>Drift Lab · 3D · 2.4</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#e8f4ff;background:#08121b;font:15px/1.45 system-ui}main{max-width:620px;margin:auto;padding:20px;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px}
 header,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:21px;letter-spacing:-.7px}em{color:#67efbf;font-style:normal}small,#engine{color:#b4cad6;font:12px monospace}
@@ -66,9 +66,9 @@ body.mapped .stats small{font-size:10px}
 }
 </style></head>
 <body><div id="frame"><canvas id="video"></canvas></div><main>
-<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v2.3</span><button id="fit" aria-pressed="false">Celý záber</button><button id="reset">Nová mapa</button></header>
+<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v2.4</span><button id="fit" aria-pressed="false">Celý záber</button><button id="reset">Nová mapa</button></header>
 <div id="intro"><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
-<ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí kotvu.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>COLMAP vytvorí mapu iba z obrázkov. Potom ju zarovná s 8th Wall cez Sim(3). Po 8. fotke nechaj miesto v zábere pre automatické zarovnanie cez PnP. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol></div>
+<ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí smer. Kocka sa zobrazí až po rekonštrukcii podlahy a PnP. Potom ju môžeš premiestniť ťuknutím.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>COLMAP vytvorí mapu iba z obrázkov. Potom ju zarovná s 8th Wall cez Sim(3). Po 8. fotke nechaj miesto v zábere pre automatické zarovnanie cez PnP. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol></div>
 <section><div id="tools"><button id="proxyToggle" aria-pressed="true">● Proxy</button><button id="inlierToggle" aria-pressed="true">● Inliery</button><button id="restart">Reset 8th</button></div><div id="progress"><span id="counter">0 / 8</span><div id="steps"></div></div><div class="stats"><div><small id="label">3D body</small><strong id="points">—</strong></div><div><small>Inliery</small><strong id="inliers">—</strong></div><div><small>RMS · px</small><strong id="rms">—</strong></div><div id="duration"><small>Čas · ms</small><strong id="ms">—</strong></div></div>
 <details id="diag" hidden><summary id="quality"></summary><div id="times"></div><div id="dims"></div><div id="rows"></div></details><p role="status" id="msg">Reset 8th zachová mapu. Nová mapa alebo obnovenie stránky ju vymaže.</p>
 <nav><button id="undo" hidden>Späť</button><button id="primary">Spustiť AR</button><button id="test">Test 3D</button><button id="auto">Auto vyp.</button></nav>
@@ -89,6 +89,48 @@ function err(p,k,m){
  const q=act(p,m.X)
  return q[2]>.05?len(sub(project(k,q),m.u)):Infinity
 }
+// Estimate y = ax + bz + c in the metric proxy. Never assume that XR zero is the floor.
+function support(points,O,D){
+ if(!O||!D||D[1]>-.12)return null
+ const nearby=points.filter(p=>{
+   const v=sub(p,O),t=dot(v,D)
+   return t>.12&&t<5&&len(sub(v,mul(D,t)))<.75
+ }).sort((a,b)=>len(cross(sub(a,O),D))-len(cross(sub(b,O),D))).slice(0,240)
+ if(nearby.length<8)return null
+ let seed=127,best=null
+ const pick=()=>nearby[(seed=Math.imul(seed,1664525)+1013904223>>>0)%nearby.length]
+ const row=([x,y,z])=>[x,z,1]
+ function check(q){
+   if(!q||Math.hypot(q[0],q[1])>.22)return null
+   const den=D[1]-q[0]*D[0]-q[1]*D[2]
+   if(den>-.10)return null
+   const t=(dot(row(O),q)-O[1])/den
+   if(!(t>.2&&t<5))return null
+   const hit=add(O,mul(D,t))
+   let ok=nearby.filter(p=>Math.abs(dot(row(p),q)-p[1])<.025&&len(sub(p,hit))<.68)
+   if(ok.length<8)return null
+   let near=0,score=0,angles=[]
+   for(let p of ok){
+     let [x,y,z]=sub(p,hit),dist=Math.hypot(x,z)
+     if(dist<.27)near++
+     score+=1/(1+25*dist*dist)
+     angles.push(Math.atan2(z,x))
+   }
+   if(near<2)return null
+   angles.sort((a,b)=>a-b);angles.push(angles[0]+2*Math.PI)
+   if(angles.some((a,i)=>i&&a-angles[i-1]>Math.PI+.04))return null
+   return {ok,score,hit,normal:unit([-q[0],1,-q[1]])}
+ }
+ for(let i=0;i<450;i++){
+   let sample=[pick(),pick(),pick()]
+   let r=check(linear(sample.map(row),sample.map(p=>p[1])))
+   if(r&&(!best||r.score>best.score))best=r
+ }
+ if(!best)return null
+ let A=best.ok.map(row),B=tr(A)
+ return check(linear(mm(B,A),mv(B,best.ok.map(p=>p[1]))))
+}
+
 function triangulate(a,b,u,v){
  const A=inv(a.p),B=inv(b.p),d=mv(A.R,ray(a.k,u)),e=mv(B.R,ray(b.k,v))
  const w=sub(B.t,A.t),c=dot(d,e),det=1-c*c
@@ -332,7 +374,9 @@ function addPhoto(f,feats){
    for(let [i,j] of pt.obs)banks[i].push({X,d:views[i].feats[j].d})
  }
  proxy=banks;calibration=rec.k;frames.length=0
- return {step:2,xyz,n:rec.cloud.length,registered:rec.n,cm:T.cm,deg:T.deg,rows:T.rows,scale:T.s,focal:rec.k.fx}
+ const cam=rec.poses[0]&&inv(rec.poses[0])
+ const surface=cam?support(xyz,act(T,mul(cam.t,T.s)),mv(T.R,mv(cam.R,ray(rec.k,[v.w/2,v.h/2])))):null
+ return {step:2,xyz,surface,n:rec.cloud.length,registered:rec.n,cm:T.cm,deg:T.deg,rows:T.rows,scale:T.s,focal:rec.k.fx}
 }
 function localize(feats,k,clock){
  // Vote across the eight descriptor banks and enforce unique landmark and pixel correspondences.
@@ -419,7 +463,7 @@ self.onmessage=async({data:f})=>{
 </script>
 <script>
 const $=id=>document.getElementById(id),say=s=>$('msg').textContent=s
-let workerReady=false,worker,mode=0,scene,camera,box,ghost,anchor,mid,requested=false,busy=false,auto=false,timeout,first,goal,goalQ,prev=0
+let workerReady=false,worker,mode=0,scene,camera,box,ghost,anchor,requested=false,busy=false,auto=false,timeout,first,goal,goalQ,prev=0
 let root,blue,yellow,cloud=[],rebind=false,restarting=false,epoch=0,liveSession=false,automaticBefore=false
 let sourceW=0,sourceH=0,cover=false
 // Match the render buffer to the actual camera feed. Only CSS zooms the combined
@@ -493,23 +537,50 @@ for(let id of ['proxyToggle','inlierToggle']){
 function setAuto(v){
  auto=v;$('auto').classList.toggle('on',v);$('auto').textContent=v?'Auto zap.':'Auto vyp.'
 }
+let baseQ
+function setBase(surface){
+ if(!surface)return false
+ const n=new THREE.Vector3(...surface.normal)
+ anchor=new THREE.Vector3(...surface.hit).addScaledVector(n,.15)
+ baseQ=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),n)
+ box.position.copy(anchor);box.quaternion.copy(baseQ)
+ return true
+}
+function reference(){
+ ghost.position.copy(anchor).applyQuaternion(root.quaternion).add(root.position)
+ ghost.quaternion.copy(root.quaternion).multiply(baseQ)
+ ghost.visible=box.visible=true
+}
+const chooseSpot='Ťukni na podlahu medzi modrými bodmi. Kocka potrebuje dostatok bodov okolo miesta.'
+window.addEventListener('pointerup',e=>{
+ if(mode!==8||rebind||!liveSession||!e.isPrimary||e.target.closest('header,section,button,details'))return
+ const b=$('video').getBoundingClientRect()
+ const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height
+ if(x<0||x>1||y<0||y>1)return
+ const cast=new THREE.Raycaster()
+ cast.setFromCamera(new THREE.Vector2(x*2-1,1-y*2),camera)
+ const ray=cast.ray.applyMatrix4(root.matrixWorld.clone().invert())
+ if(!setBase(support(cloud,ray.origin.toArray(),ray.direction.toArray()))){
+   say('Tu nevidím dostatočne podopretú rovinu. '+chooseSpot);return
+ }
+ reference()
+ say('Kocka stojí na rovine z 3D bodov. Ďalším ťuknutím ju môžeš presunúť.')
+})
 function place(d){
  const {R,t}=d.fix
  goal=new THREE.Vector3(...t)
  goalQ=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().set(...R[0],0,...R[1],0,...R[2],0,0,0,0,1))
- const target=anchor.clone().applyQuaternion(goalQ).add(goal)
  populate(yellow,d.xyz)
  $('inliers').textContent=d.n+'/'+d.total;$('rms').textContent=d.rms.toFixed(2)
  if(rebind){
-   // First valid camera pair after SfM or restart fixes map -> new XR world at the captured timestamp.
-   root.position.copy(goal);root.quaternion.copy(goalQ)
-   ghost.position.copy(target);ghost.quaternion.copy(goalQ)
-   root.visible=ghost.visible=box.visible=true
-   rebind=false
-   idle('Mapa pripojená cez PnP. Oranžový obrys označuje referenciu.')
- }else{
-   idle('Korekcia '+(100*target.distanceTo(ghost.position)).toFixed(1)+' cm · '+(goalQ.angleTo(ghost.quaternion)*180/Math.PI).toFixed(1)+'°')
- }
+   root.position.copy(goal);root.quaternion.copy(goalQ);root.updateMatrixWorld(true)
+   root.visible=true;rebind=false
+   if(anchor)reference()
+   idle(anchor?'Mapa pripojená. Ťuknutím na podlahu môžeš premiestniť kocku.':chooseSpot)
+ }else if(anchor){
+   const target=anchor.clone().applyQuaternion(goalQ).add(goal)
+   idle('Korekcia '+(100*target.distanceTo(ghost.position)).toFixed(1)+' cm · '+(goalQ.clone().multiply(baseQ).angleTo(ghost.quaternion)*180/Math.PI).toFixed(1)+'°')
+ }else idle(chooseSpot)
 }
 function sessionReady(){
  restarting=false;liveSession=true
@@ -602,18 +673,17 @@ function result({data:d}){
  if(d.error&&!workerReady){say('Chyba COLMAP WASM. Skontroluj internet a stlač Nová mapa.');return}
  if(d.error){$('inliers').textContent=$('rms').textContent='—';idle(rebind?'Mapa uložená. Namier na pôvodný záber a stlač Pripojiť mapu. '+d.error:d.error);return}
  if(d.ready){workerReady=true;
- $('engine').textContent=d.backend+' · 2.3';$('primary').onclick=capture
+ $('engine').textContent=d.backend+' · 2.4';$('primary').onclick=capture
  idle('Pohni telefónom do strán. Keď sa určí mierka, namier kruh na podlahu a ulož prvý pohľad.');return
  }
  if(d.step===1){
    mode=d.index
-   if(mode===1&&!d.undo){anchor=mid;ghost.position.copy(anchor);box.position.copy(anchor);box.visible=true}
-   if(!mode)box.visible=false
+   box.visible=ghost.visible=false
    $('label').textContent='2D body';$('points').textContent=d.n||'—'
    idle((d.undo?'Posledná fotka odstránená. ':d.valid?d.valid+' platných dvojíc. ':'')+(mode?'Posuň sa po oblúku o 12–20 cm. Drž rovnaké miesto v zábere a zastav.':'Namier stred na podlahu pri členitom objekte.'));return
  }
  if(d.step===2){
-   mode=8;cloud=d.xyz;populate(blue,cloud);showLayers();$('label').textContent='3D body';$('points').textContent=d.n
+   mode=8;cloud=d.xyz;setBase(d.surface);populate(blue,cloud);showLayers();$('label').textContent='3D body';$('points').textContent=d.n
    document.body.classList.add('mapped')
    // The eight camera poses may be stale by the time the mapper returns.
    // Keep the map fixed and register a fresh frame before showing any overlay.
@@ -656,12 +726,6 @@ function before(renderer){
  let k={fx:w*P[0]/2,fy:h*P[5]/2,cx:w*(1-P[8])/2,cy:h*(1+P[9])/2}
  let p={R:[[V[0],V[4],V[8]],[-V[1],-V[5],-V[9]],[-V[2],-V[6],-V[10]]],t:[V[12],-V[13],-V[14]]}
  if(!mode)first.k=k
- if(!mode){
- let raycaster=new THREE.Raycaster();raycaster.setFromCamera(new THREE.Vector2(),camera)
- mid=raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),new THREE.Vector3())
- if(camera.position.y<.15||!mid||camera.position.distanceTo(mid)>4)throw Error('Pohni telefónom do strán a namier viac nadol na podlahu.')
- mid.y=.15
- }
  worker.postMessage({epoch,mode,w,h,rgba,p,k,base:first.k},[rgba.buffer])
  }catch(e){idle(e.message)}
 }
@@ -677,7 +741,7 @@ function start(){
  liveSession=true
  scene.onBeforeRender=before
  XR8.XrController.updateCameraProjectionMatrix({origin:{x:0,y:1.5,z:0},facing:{x:0,y:0,z:0,w:1}})
- if(worker&&mode===8){box.position.copy(anchor);sessionReady();return}
+ if(worker&&mode===8){if(anchor){box.position.copy(anchor);box.quaternion.copy(baseQ)}sessionReady();return}
  say('Načítavam SIFT…')
  worker=new Worker(URL.createObjectURL(new Blob([$('math').textContent,'\n',$('worker').textContent],{type:'text/javascript'})),{type:'module'})
  worker.onmessage=result;worker.onerror=e=>{auto=false;say('Worker · '+(e.message||'chyba pri spustení. Stlač Nová mapa.'))}
