@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>Drift Lab · 3D · 1.2</title>
+<title>Drift Lab · 3D · 2.0</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#e8f4ff;background:#08121b;font:15px/1.45 system-ui}main{max-width:620px;margin:auto;padding:20px;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px}
 header,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:21px;letter-spacing:-.7px}em{color:#67efbf;font-style:normal}small,#engine{color:#b4cad6;font:12px monospace}
@@ -17,13 +17,13 @@ body.ar section{padding:9px;background:#08121bd9}body.ar .stats div{padding:4px 
 body.ar #msg{font-size:13px;margin:6px 0;min-height:0}body.ar #engine{font-size:11px}
 @media (max-height:520px){body.ar main{max-width:none}body.ar section{width:42%;align-self:flex-end}body.ar header{align-self:flex-start;gap:14px}body.ar button{padding:8px}body.ar .stats div{padding:3px}}
 #progress,#undo{display:none}body.ar #progress{display:flex;align-items:center;gap:10px;font:12px monospace;margin:0 0 8px}#steps{display:flex;gap:4px;flex:1}#steps i{height:5px;border-radius:4px;background:#38515f;flex:1}#steps i.done{background:#68efbf}body.ar:not(.mapped) #undo:not([hidden]){display:block}
-</style></head>
+details{font:12px/1.6 monospace;padding-top:6px;color:#95fbd6}summary{cursor:pointer}#rows{max-height:14vh;overflow:auto;white-space:pre;color:white}</style></head>
 <body><canvas id="video"></canvas><main>
-<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v1.2</span><button id="reset">Reset</button></header>
+<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v2.0</span><button id="reset">Reset</button></header>
 <div id="intro"><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
-<ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí kotvu.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>Po ôsmej fotke vznikne pevná 3D mapa. Každý ďalší záber sa zarovná voči nej cez PnP. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol></div>
+<ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí kotvu.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>COLMAP vytvorí mapu iba z obrázkov. Potom ju zarovná s 8th Wall cez Sim(3). Každý ďalší záber sa zarovná voči nej cez PnP. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol></div>
 <section><div id="progress"><span id="counter">0 / 8</span><div id="steps"></div></div><div class="stats"><div><small id="label">3D body</small><strong id="points">—</strong></div><div><small>Inliery</small><strong id="inliers">—</strong></div><div><small>RMS · px</small><strong id="rms">—</strong></div></div>
-<p role="status" id="msg">Snímky a mapa ostanú v pamäti prehliadača do resetu.</p>
+<details id="diag" hidden><summary id="quality"></summary><div id="rows"></div></details><p role="status" id="msg">Snímky a mapa ostanú v pamäti prehliadača do resetu.</p>
 <nav><button id="undo" hidden>Späť</button><button id="primary">Spustiť AR</button><button id="test">Test 3D</button><button id="auto">Auto vyp.</button></nav>
 </section>
 <footer>8th Wall · Three.js · COLMAP WASM · P3P + RANSAC<br>Test používa syntetické dáta. Mierka závisí od trackingu a RMS meria reprojekciu. Knižnice sa načítavajú z jsDelivr.</footer></main>
@@ -151,78 +151,140 @@ function verify(){
 }
 </script>
 <script id="worker" type="text/plain">let M,backend
-const frames=[],edges=[]
-let proxy=null
-// Each accepted pair edge carries a triangulated hypothesis in the original XR coordinate frame.
-function addPhoto(f,feats){
- const view={p:f.p,k:f.k,feats,id:frames.length,world:inv(f.p)}
- if(frames.some(a=>len(sub(a.world.t,view.world.t))<.055))
-   throw Error('Tento pohľad už máš. Posuň telefón o 12–20 cm do strany.')
- for(let pt of feats){pt.view=view;pt.dir=mv(view.world.R,ray(view.k,pt.u))}
- let links=[],count=0
- for(let a of frames){
-   const pairs=match(a.feats,feats)
-   count+=pairs.length
-   for(let [p,q] of pairs){
-     let X=triangulate(a,view,p.u,q.u)
-     if(X)links.push({p,q,X})
-   }
- }
- if(view.id&&links.length<8)
-   throw Error(count+' zhôd, len '+links.length+' geometricky platných. Zachovaj prekryv, posuň sa bokom a zastav.')
- if(view.id<7){
-   frames.push(view);edges.push(...links)
-   return {step:1,index:frames.length,n:feats.length,valid:links.length}
- }
- // Commit the eighth view only after checking the whole proxy.
- let all=frames.concat(view),cloud=buildProxy(edges.concat(links))
- let coverage=all.map(v=>cloud.filter(l=>l.obs.some(o=>o.view===v)).length)
- if(cloud.length<24||coverage.some(n=>n<3)){
-   let weak=coverage.findIndex(n=>n<3)
-   throw Error('Mapa má '+cloud.length+' bodov. '+(weak>=0?'Slabý pohľad č. '+(weak+1)+'. ':'')+'Skús ôsmy záber s väčším prekryvom alebo vráť predošlý.')
- }
- frames.push(view)
- proxy=all.map(v=>cloud.flatMap(l=>l.obs.filter(o=>o.view===v).map(o=>({X:l.X,d:o.d}))))
- edges.length=0
- for(let a of frames)a.feats=[]
- return {step:2,n:cloud.length,index:8,coverage}
-}
-function buildProxy(links){
- // Connected tracks cannot contain two observations in the same image.
- const groups=new Map()
- for(let e of links){
-   let a=groups.get(e.p)||{obs:[e.p],seeds:[]},b=groups.get(e.q)||{obs:[e.q],seeds:[]}
-   if(a!==b){
-     if(a.obs.some(o=>b.obs.some(t=>o.view===t.view)))continue
-     a.obs.push(...b.obs);a.seeds.push(...b.seeds)
-     for(let o of a.obs)groups.set(o,a)
-   }
-   a.seeds.push(e.X)
- }
- let cloud=[]
- for(let g of new Set(groups.values())){
-   if(g.obs.length<3)continue
-   const inliers=X=>g.obs.filter(o=>err(o.view.p,o.view.k,{X,u:o.u})<3.5)
-   let obs=[]
-   for(let seed of g.seeds){let ok=inliers(seed);if(ok.length>obs.length)obs=ok}
-   if(obs.length<3)continue
-   let X
-   for(let it=0;it<2;it++){
-     // Least-squares intersection of all inlier rays.
-     let H=I().map(r=>r.map(()=>0)),b=[0,0,0]
-     for(let o of obs){
-       let P=I().map((row,i)=>sub(row,mul(o.dir,o.dir[i])))
-       b=add(b,mv(P,o.view.world.t))
-       H=H.map((r,i)=>add(r,P[i]))
+const frames=[]
+let proxy=null,calibration=null
+const mean=arr=>mul(arr.reduce(add),1/arr.length)
+const angle=R=>Math.acos(Math.max(-1,Math.min(1,(R[0][0]+R[1][1]+R[2][2]-1)/2)))
+const progress=text=>postMessage({progress:text})
+// Rotation-aware Sim(3) fit. C = -R^T t, world-from-camera orientations in CV convention.
+// Minimize centered position and basis vector differences, alternating positive scale and SO(3).
+function align(pairs){
+ function fit(rows){
+   const a=mean(rows.map(r=>r.a.t)), b=mean(rows.map(r=>r.b.t))
+   let x=rows.map(r=>sub(r.a.t,a)),y=rows.map(r=>sub(r.b.t,b))
+   let xx=x.reduce((s,v)=>s+dot(v,v),0),yy=y.reduce((s,v)=>s+dot(v,v),0)
+   if(!(xx>1e-10&&yy/rows.length>.0025))throw Error('Príliš krátka trajektória. Prejdi väčší oblúk.')
+   let R=mm(rows[0].b.R,tr(rows[0].a.R)),s=Math.sqrt(yy/xx)
+   for(let iteration=0;iteration<24;iteration++){
+     let H=I().map(v=>mul(v,0)),g=[0,0,0]
+     function residual(u,v,w){
+       let z=mv(R,u)
+       g=add(g,mul(cross(z,v),w))
+       for(let i=0;i<3;i++)for(let j=0;j<3;j++)H[i][j]+=w*((i===j?dot(z,z):0)-z[i]*z[j])
      }
-     X=linear(H,b)
-     if(!X)break
-     obs=inliers(X)
-     if(obs.length<3)break
+     rows.forEach(({a,b},i)=>{
+       residual(mul(x[i],s),y[i],1)
+       tr(a.R).forEach((v,j)=>residual(v,tr(b.R)[j],.12*yy/rows.length))
+     })
+     let step=linear(H,g)
+     if(!step)throw Error('Neurčité zarovnanie kamier.')
+     R=mm(rot(step),R)
+     s=x.reduce((sum,v,i)=>sum+dot(mv(R,v),y[i]),0)/xx
+     if(!(s>0))throw Error('Nekonzistentné súradnice kamier.')
+     if(len(step)<1e-9)break
    }
-   if(X&&obs.length>=3&&obs.some(a=>obs.some(b=>dot(a.dir,b.dir)<.9985)))cloud.push({X,obs})
+   return {s,R,t:sub(b,mul(mv(R,a),s))}
  }
- return cloud
+ const metrics=T=>pairs.map(({a,b,id})=>({id,cm:100*len(sub(act(T,mul(a.t,T.s)),b.t)),deg:angle(mm(mm(T.R,a.R),tr(b.R)))*180/Math.PI}))
+ let T=fit(pairs),rows=metrics(T)
+ const median=key=>rows.map(r=>r[key]).sort((a,b)=>a-b)[Math.floor(rows.length/2)]
+ const cm=Math.max(3,median('cm')*2.8),deg=Math.max(3,median('deg')*2.8)
+ const keep=pairs.filter((_,i)=>rows[i].cm<=cm&&rows[i].deg<=deg)
+ if(keep.length>=4&&keep.length<pairs.length){T=fit(keep);rows=metrics(T)}
+ if(!(median('deg')<12&&median('cm')<15))throw Error('Veľká nezhoda SfM a XR. Skús nový oblúk s väčším prekryvom.')
+ return {...T,rows,cm:median('cm'),deg:median('deg')}
+}
+// Mutual nearest neighbours with bidirectional ratio test. Preserve feature indices.
+function correspond(A,B){
+ const back=new Int32Array(B.length).fill(-1),d1=new Float64Array(B.length).fill(Infinity),d2=d1.slice()
+ let candidates=[]
+ for(let i=0;i<A.length;i++){
+   let x=A[i].d,best=-1,one=Infinity,two=Infinity
+   for(let j=0;j<B.length;j++){
+     let y=B[j].d,v=0
+     const stop=Math.max(two,d2[j])
+     for(let k=0;k<128;k+=4){
+       let a=x[k]-y[k],b=x[k+1]-y[k+1],c=x[k+2]-y[k+2],d=x[k+3]-y[k+3]
+       v+=a*a+b*b+c*c+d*d
+       if(v>=stop)break
+     }
+     if(v<one){two=one;one=v;best=j}else if(v<two)two=v
+     if(v<d1[j]){d2[j]=d1[j];d1[j]=v;back[j]=i}else if(v<d2[j])d2[j]=v
+   }
+   if(one<.8**2*two)candidates.push([i,best])
+ }
+ return candidates.filter(([i,j])=>back[j]===i&&d1[j]<.8**2*d2[j])
+}
+function checked(v){
+ if(v<0)throw Error('COLMAP · '+M.UTF8ToString(M._cw_error()).slice(0,170))
+ return v
+}
+function buffer(arr,cb){
+ const ptr=M._malloc(arr.byteLength)
+ try{M.HEAPU8.set(new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength),ptr);return cb(ptr)}
+ finally{M._free(ptr)}
+}
+// Only pixel-derived features, indices and image dimensions cross the mapper boundary.
+function reconstruct(images,w,h,pairLists){
+ checked(M._cw_map_begin(w,h))
+ try{
+   for(let i=0;i<images.length;i++){
+     let F=images[i],name=M.stringToNewUTF8('view'+i+'.png')
+     try{buffer(new Float32Array(F.flatMap(a=>a.kp)),ptr=>checked(M._cw_map_image(name,ptr,F.length)))}
+     finally{M._free(name)}
+   }
+   
+   for(let j=1;j<images.length;j++)for(let i=0;i<j;i++){
+     let pairs=pairLists[j][i]
+     if(pairs.length>=15)buffer(new Uint32Array(pairs.flat()),ptr=>checked(M._cw_map_matches(i,j,ptr,pairs.length)))
+   }
+   progress('COLMAP · geometrická verifikácia, kalibrácia a globálne SfM…')
+   let n=checked(M._cw_map_run(0))
+   if(n<5)throw Error('SfM registrovalo '+n+'/8 kamier. Potrebujem aspoň 5. Skús viac detailov v rôznych hĺbkach.')
+   function doubles(ptr,size){return Array.from(M.HEAPF64.subarray(ptr/8,ptr/8+size))}
+   let [f,cx,cy]=doubles(M._cw_res_camera(),3),raw=doubles(M._cw_res_poses(),13*images.length)
+   if(!(f>0&&Number.isFinite(f)))throw Error('Neplatná kalibrácia COLMAP.')
+   let poses=images.map((_,i)=>{
+     let p=raw.slice(13*i,13*i+13)
+     return p[0]?{R:[p.slice(1,4),p.slice(4,7),p.slice(7,10)],t:p.slice(10,13)}:null
+   })
+   let N=M._cw_res_num_points(),points=doubles(M._cw_res_points(),4*N),start=M._cw_res_tracks()/4
+   let tracks=M.HEAP32.subarray(start,start+M._cw_res_tracks_size()),cloud=[]
+   for(let i=0,j=0;i<N;i++){
+     let length=tracks[j++],obs=[]
+     for(let l=0;l<length;l++){
+       let id=tracks[j++],idx=tracks[j++]
+       if(poses[id]&&images[id][idx])obs.push([id,idx])
+     }
+     if(obs.length>=3&&points[i*4+3]<3.5)cloud.push({X:points.slice(i*4,i*4+3),obs})
+   }
+   if(cloud.length<24)throw Error('Len '+cloud.length+' stabilných 3D bodov. Nasnímaj členitejšiu scénu.')
+   return {poses,cloud,k:{fx:f,fy:f,cx,cy},n}
+ }finally{M._cw_map_end()}
+}
+function addPhoto(f,feats){
+ const v={p:f.p,feats,w:f.w,h:f.h}
+ if(frames.length&&(v.w!==frames[0].w||v.h!==frames[0].h))throw Error('Vráť telefón do pôvodnej orientácie.')
+ v.matches=frames.map((a,i)=>{
+   progress('SIFT · porovnávam nový pohľad s fotkou '+(i+1)+' / '+frames.length)
+   return correspond(a.feats,feats)
+ })
+ if(frames.length&&!v.matches.some(m=>m.length>=20))throw Error('Málo zhôd s predošlými fotkami. Zachovaj rovnaké detaily a skús znova.')
+ if(frames.length<7){
+   frames.push(v)
+   return {step:1,index:frames.length,n:feats.length}
+ }
+ const views=frames.concat(v)
+ const rec=reconstruct(views.map(v=>v.feats),v.w,v.h,views.map(v=>v.matches))
+ const pairs=rec.poses.flatMap((p,id)=>p?[{id:id+1,a:inv(p),b:inv(views[id].p)}]:[])
+ const T=align(pairs)
+ let banks=views.map(()=>[])
+ for(let pt of rec.cloud){
+   let X=act(T,mul(pt.X,T.s))
+   for(let [i,j] of pt.obs)banks[i].push({X,d:views[i].feats[j].d})
+ }
+ proxy=banks;calibration=rec.k;frames.length=0
+ return {step:2,n:rec.cloud.length,registered:rec.n,cm:T.cm,deg:T.deg,rows:T.rows,scale:T.s,focal:rec.k.fx}
 }
 function localize(feats,k){
  // Vote across the eight descriptor banks and enforce unique landmark and pixel correspondences.
@@ -269,65 +331,36 @@ function sift({rgba,w,h}){
  for(let i=0;i<n;i++){
  let u=[K[i*6],K[i*6+1]],cell=u.map(x=>Math.floor(x/4)).join(',')
  if(used.has(cell))continue
- used.add(cell);feats.push({u,d:mem.slice(ds+128*i,ds+128*i+128)})
+ used.add(cell);feats.push({u,kp:Array.from(K.subarray(6*i,6*i+6)),d:mem.slice(ds+128*i,ds+128*i+128)})
  }
  return feats.length>1100?Array.from({length:1100},(_,i)=>feats[Math.floor(i*feats.length/1100)]):feats
-}
-// Local backup when CDN/WASM is unavailable. Shi-Tomasi corners + normalized patches.
-function patches({w,h,rgba}){
- let g=new Float32Array(w*h),scores=[]
- for(let i=0;i<g.length;i++)g[i]=(rgba[4*i]+2*rgba[4*i+1]+rgba[4*i+2])/4
- for(let y=13;y<h-13;y+=2)for(let x=13;x<w-13;x+=2){
- let i=y*w+x,a=0,b=0,c=0
- for(let r=-2;r<=2;r++)for(let j=i+w*r-2;j<=i+w*r+2;j++){
- let u=g[j+1]-g[j-1],v=g[j+w]-g[j-w];a+=u*u;b+=u*v;c+=v*v
- }
- let s=a+c-Math.hypot(a-c,2*b)
- if(s>4500)scores.push({x,y,s})
- }
- let used=new Uint8Array(w*h),out=[]
- for(let {x,y} of scores.sort((a,b)=>b.s-a.s)){
- let i=y*w+x;if(used[i])continue
- for(let r=-6;r<=6;r++)used.fill(1,i+r*w-6,i+r*w+7)
- let v=[]
- for(let scale of [1,3])for(let dy=-4;dy<4;dy++)for(let dx=-4;dx<4;dx++){
- let j=i+scale*(dx+w*dy);v.push(g[j]+g[j+1]+g[j+w]+g[j+w+1])
- }
- let avg=v.reduce((s,x)=>s+x,0)/128
- out.push({u:[x+.5,y+.5],d:unit(v.map(x=>x-avg))})
- if(out.length>=700)break
- }
- return out
 }
 self.onmessage=async({data:f})=>{
  try{
  if(f.init){
- backend='Lokálne rohy'
- try{
  const base='https://cdn.jsdelivr.net/npm/colmap-wasm@0.1.0/wasm/'
  const mod=await import(base+'colmap.mjs')
  M=await mod.default({locateFile:n=>base+n})
  sift({w:128,h:128,rgba:new Uint8Array(128*128*4)})
- backend='COLMAP SIFT'
- }catch(e){M=null;console.warn('SIFT unavailable',e)}
+ backend='COLMAP SfM'
  postMessage({ready:true,backend});return
  }
  if(f.undo&&!proxy){
-   let gone=frames.pop()
-   for(let i=edges.length-1;i>=0;i--)if(edges[i].q.view===gone)edges.splice(i,1)
+   frames.pop()
    postMessage({step:1,index:frames.length,n:frames.at(-1)?.feats.length||0,undo:true});return
  }
- const feats=M?sift(f):patches(f)
+ if(!M)throw Error("COLMAP sa nenačítal. Skontroluj internet a stlač Reset.")
+ const feats=sift(f)
  if(feats.length<24)throw Error('Málo detailov. Skús lepšie osvetlené miesto s textúrou.')
  if(!proxy){postMessage(addPhoto(f,feats));return}
- let r=localize(feats,f.k)
+ let r=localize(feats,calibration)
  postMessage({step:3,n:r.n,rms:r.rms,total:r.total,fix:compose(inv(f.p),r.p)})
  }catch(e){postMessage({error:e.message})}
 }
 </script>
 <script>
 const $=id=>document.getElementById(id),say=s=>$('msg').textContent=s
-let worker,mode=0,scene,camera,box,ghost,anchor,mid,requested=false,busy=false,auto=false,timeout,first,goal,goalQ,prev=0
+let workerReady=false,worker,mode=0,scene,camera,box,ghost,anchor,mid,requested=false,busy=false,auto=false,timeout,first,goal,goalQ,prev=0
 $('reset').onclick=()=>location.reload()
 $('test').onclick=()=>{
  try{
@@ -358,14 +391,16 @@ $('undo').onclick=()=>{
 function capture(){
  if(busy)return
  busy=requested=true;$('undo').disabled=true;$('primary').disabled=true
- if(!auto)say(mode===7?'Triangulujem mapu z ôsmich záberov…':'Spracúvam snímku…')
+ if(!auto)say(mode===7?'Spúšťam globálne SfM…':'Spracúvam snímku…')
  timeout=setTimeout(()=>{if(requested)idle('Kamera nedodala snímku. Skús znova.')},4500)
 }
 $('auto').onclick=()=>{auto=!auto;$('auto').classList.toggle('on',auto);$('auto').textContent=auto?'Auto zap.':'Auto vyp.'}
 function result({data:d}){
+ if(d.progress){say(d.progress);return}
+ if(d.error&&!workerReady){say('Chyba COLMAP WASM. Skontroluj internet a stlač Reset.');return}
  if(d.error){$('inliers').textContent=$('rms').textContent='—';idle(d.error);return}
- if(d.ready){
- $('engine').textContent=d.backend+' · 1.2';$('primary').onclick=capture
+ if(d.ready){workerReady=true;
+ $('engine').textContent=d.backend+' · 2.0';$('primary').onclick=capture
  idle('Pohni telefónom do strán. Keď sa určí mierka, namier kruh na podlahu a ulož prvý pohľad.');return
  }
  if(d.step===1){
@@ -378,7 +413,13 @@ function result({data:d}){
  if(d.step===2){
    mode=8;$('label').textContent='3D body';$('points').textContent=d.n
    document.body.classList.add('mapped');ghost.visible=true
-   idle('Pevná mapa z 8 fotiek je hotová. Po návrate stlač Zarovnať PnP alebo zapni Auto.');return
+   $('diag').hidden=false
+   $('quality').textContent='SfM '+d.registered+'/8 · medián '+d.cm.toFixed(1)+' cm / '+d.deg.toFixed(2)+'°'
+   $('rows').textContent='Sim(3) s = '+d.scale.toPrecision(5)+' · f = '+d.focal.toFixed(1)+' px\n'+Array.from({length:8},(_,i)=>{
+     const r=d.rows.find(a=>a.id===i+1)
+     return '#'+(i+1)+'   '+(r?r.cm.toFixed(2)+' cm    '+r.deg.toFixed(2)+'°':'nezaregistrovaná')
+   }).join('\n')
+   idle('Mapa je hotová. Odchýlky porovnávajú SfM a XR. Po návrate stlač Zarovnať PnP alebo zapni Auto.');return
  }
  let {R,t}=d.fix
  let target=act(d.fix,anchor.toArray())
@@ -395,6 +436,11 @@ function before(renderer){
  try{
  let el=renderer.domElement,scale=Math.min(1,720/Math.max(el.width,el.height)),w=Math.round(el.width*scale),h=Math.round(el.height*scale)
  if(Math.abs((el.width/el.height)/(el.clientWidth/el.clientHeight)-1)>.05)throw Error('Obraz sa prispôsobuje. Skús znova po otočení telefónu.')
+ if(!mode)first={w,h}
+ if(first&&mode){
+   if(Math.abs(w/h-first.w/first.h)>.015)throw Error('Obnov pôvodnú orientáciu a veľkosť okna.')
+   w=first.w;h=first.h
+ }
  let tmp=document.createElement('canvas');tmp.width=w;tmp.height=h
  let ctx=tmp.getContext('2d');ctx.drawImage(el,0,0,w,h)
  let rgba=ctx.getImageData(0,0,w,h).data
