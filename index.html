@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>Drift Lab · 3D · 3.0</title>
+<title>Drift Lab · 3D · 3.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#e8f4ff;background:#08121b;font:15px/1.45 system-ui}main{max-width:620px;margin:auto;padding:20px;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px}
 header,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:21px;letter-spacing:-.7px}em{color:#67efbf;font-style:normal}small,#engine{color:#b4cad6;font:12px monospace}
@@ -59,11 +59,20 @@ body.ar header button#reset{font-size:11px;padding:10px 5px}
 body.mapped .stats strong{font-size:11px}
 body.mapped .stats small{font-size:10px}
 }
+.engines{display:grid;gap:6px;margin:12px 0;padding:12px;border-radius:14px;background:#132331}
+.engines label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.engines input{width:20px;height:20px;flex-shrink:0;accent-color:#68efbf}
+.engines small{margin-left:34px;font:13px/1.35 system-ui}
+.engines label:has(input:disabled){opacity:.55}
 </style></head>
 <body><canvas id="video"></canvas><main>
-<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v3.0</span><button id="reset">Nová mapa</button></header>
-<div id="intro"><label><input id="legacy" type="checkbox"> Porovnať so starou relokalizáciou v JavaScripte</label><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
-<ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí smer. Kocka sa zobrazí až po rekonštrukcii podlahy a PnP. Potom ju môžeš premiestniť ťuknutím.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>COLMAP vytvorí mapu iba z obrázkov. Potom ju zarovná s 8th Wall cez Sim(3). Po 8. fotke nechaj miesto v zábere. Po reštarte pohni telefónom mierne do strán a zastav. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" checked id="fresh" style="width:20px;height:20px;accent-color:#68efbf"> Reštartovať 8th Wall po SfM</label><small>Mapa a kotva zostanú uložené. Vypnutím otestuješ pôvodné zarovnanie 2.1.</small></div>
+<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v3.1</span><button id="reset">Nová mapa</button></header>
+<div id="intro"><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
+<ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí smer. Kocka sa zobrazí až po rekonštrukcii podlahy a PnP. Potom ju môžeš premiestniť ťuknutím.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>COLMAP vytvorí mapu iba z obrázkov. Potom ju zarovná s 8th Wall cez Sim(3). Po 8. fotke nechaj miesto v zábere. Po reštarte pohni telefónom mierne do strán a zastav. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol><div class="engines">
+<label><input id="gpu" type="checkbox" checked> GPU SIFT · WebGPU</label>
+<small>Ak WebGPU nie je dostupné, použije sa CPU. Aktívny režim uvidíš hore.</small>
+<label><input id="legacy" type="checkbox"> Porovnať so starou verziou v JavaScripte</label>
+</div><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" checked id="fresh" style="width:20px;height:20px;accent-color:#68efbf"> Reštartovať 8th Wall po SfM</label><small>Mapa a kotva zostanú uložené. Vypnutím otestuješ pôvodné zarovnanie 2.1.</small></div>
 <section><div id="tools"><button id="proxyToggle" aria-pressed="true">● Proxy</button><button id="inlierToggle" aria-pressed="true">● Inliery</button><button id="restart">Reset 8th</button></div><div id="progress"><span id="counter">0 / 8</span><div id="steps"></div></div><div class="stats"><div><small id="label">3D body</small><strong id="points">—</strong></div><div><small>Inliery</small><strong id="inliers">—</strong></div><div><small>RMS · px</small><strong id="rms">—</strong></div><div id="duration"><small>Čas · ms</small><strong id="ms">—</strong></div></div>
 <details id="diag" hidden><summary id="quality"></summary><div id="times"></div><div id="dims"></div><div id="rows"></div></details><p role="status" id="msg">Reset 8th zachová mapu. Nová mapa alebo obnovenie stránky ju vymaže.</p>
 <nav><button id="undo" hidden>Späť</button><button id="primary">Spustiť AR</button><button id="test">Test 3D</button><button id="auto">Auto vyp.</button></nav>
@@ -234,7 +243,7 @@ function verify(){
  return {cm:100*len(delta.t),deg:Math.acos(Math.min(1,(delta.R[0][0]+delta.R[1][1]+delta.R[2][2]-1)/2))*180/Math.PI,n:r.n,rms:r.rms}
 }
 </script>
-<script id="worker" type="text/plain">let M,backend
+<script id="worker" type="text/plain">let M,backend,gpuSift=null
 const frames=[]
 let proxy=null,calibration=null
 const mean=arr=>mul(arr.reduce(add),1/arr.length)
@@ -389,11 +398,20 @@ function initLocalizer(xyz,banks){
  if(n!==xyz.length)throw Error('COLMAP · chyba inicializácie mapy')
  landmarks=xyz
 }
-function localizeFrame(f,k,clock){
- const n=buffer(f.rgba,image=>buffer(new Float64Array([k.fx,k.fy,k.cx,k.cy]),K=>M._dl_frame(image,f.w,f.h,K)))
+function localizeFrame(f,k,clock,features=null){
+ let n,matchStart
+ if(features){
+   const kp=new Float32Array(features.length*6),desc=new Uint8Array(features.length*128)
+   features.forEach((pt,i)=>{kp.set(pt.kp,i*6);desc.set(pt.d,i*128)})
+   n=buffer(kp,a=>buffer(desc,b=>buffer(new Float64Array([k.fx,k.fy,k.cx,k.cy]),K=>{
+     matchStart=performance.now()
+     return M._dl_features(a,b,features.length,f.w,f.h,K)
+   })))
+ }else n=buffer(f.rgba,image=>buffer(new Float64Array([k.fx,k.fy,k.cx,k.cy]),K=>M._dl_frame(image,f.w,f.h,K)))
  if(n<0)throw Error('COLMAP · '+M.UTF8ToString(M._cw_error()).slice(0,120))
  const o=M._dl_result()/8,a=Array.from(M.HEAPF64.subarray(o,o+16))
- clock.match=clock.start+a[14];clock.pnp=clock.match+a[15]
+ if(!features)clock.match=clock.start+a[14]
+ clock.pnp=(matchStart??clock.match)+a[15]
  if(n<10)throw Error('COLMAP PnP · '+a[12]+' párov bez spoľahlivej zhody. Namier na pôvodné miesto.')
  const off=M._dl_ids()/4
  const xyz=Array.from(M.HEAP32.subarray(off,off+n),id=>landmarks[id])
@@ -460,12 +478,20 @@ self.onmessage=async({data:f})=>{
  try{
  if(f.init){
  const base=f.legacy?'https://cdn.jsdelivr.net/npm/colmap-wasm@0.1.0/wasm/':f.base
- const mod=await import(base+'colmap.mjs')
- M=await mod.default({locateFile:n=>base+n})
+ const suffix=f.legacy?'':'?v=31'
+ const mod=await import(base+'colmap.mjs'+suffix)
+ M=await mod.default({locateFile:n=>base+n+suffix})
  native=!f.legacy
  if(native&&typeof M._dl_frame!=='function')throw Error('Chýba dl_frame')
  sift({w:128,h:128,rgba:new Uint8Array(128*128*4)})
- backend=native?'COLMAP C++':'SIFT + JS'
+ if(f.gpuURL&&native&&self.navigator.gpu&&typeof M._dl_features==='function'){
+   try{
+     const {makeSift}=await import(f.gpuURL)
+     gpuSift=await makeSift(self.navigator.gpu)
+     await gpuSift.extract({w:128,h:128,rgba:new Uint8Array(128*128*4)})
+   }catch(e){console.warn('WebGPU SIFT',e);gpuSift?.close();gpuSift=null}
+ }
+ backend=gpuSift?'GPU SIFT':native?'CPU SIFT':'SIFT + JS'
  postMessage({ready:true,backend});return
  }
  if(f.undo&&!proxy){
@@ -474,14 +500,16 @@ self.onmessage=async({data:f})=>{
  }
  if(!M)throw Error("COLMAP sa nenačítal. Skontroluj internet a stlač Nová mapa.")
  if(proxy)clock={start:performance.now()}
- const feats=native&&proxy?null:sift(f)
+ const feats=gpuSift?await gpuSift.extract(f).catch(e=>{
+   console.warn(e);throw Error('Chyba WebGPU. Spusti novú mapu s vypnutým GPU SIFT.')
+ }):native&&proxy?null:sift(f)
  if(clock&&feats)clock.match=performance.now()
  if(feats&&feats.length<24)throw Error('Málo detailov. Skús lepšie osvetlené miesto s textúrou.')
  if(!proxy){postMessage(addPhoto(f,feats));return}
  // Transfer COLMAP calibration across changes to the viewport crop.
  let sx=f.k.fx/f.base.fx,sy=f.k.fy/f.base.fy
  let K={fx:calibration.fx*sx,fy:calibration.fy*sy,cx:f.k.cx+(calibration.cx-f.base.cx)*sx,cy:f.k.cy+(calibration.cy-f.base.cy)*sy}
- let r=native?localizeFrame(f,K,clock):localize(feats,K,clock)
+ let r=native?localizeFrame(f,K,clock,feats):localize(feats,K,clock)
  postMessage({step:3,epoch:f.epoch,xyz:r.xyz,n:r.n,rms:r.rms,total:r.total,fix:compose(inv(f.p),r.p),timing:timing()})
  }catch(e){postMessage({epoch:f.epoch,error:e.message,timing:timing()})}
 }
@@ -676,7 +704,7 @@ function result({data:d}){
  if(d.error&&!workerReady){say('Chyba WASM. Skús Nová mapa a zapni porovnávací režim JS.');return}
  if(d.error){$('inliers').textContent=$('rms').textContent='—';idle(rebind?'Mapa uložená. Namier na pôvodný záber a stlač Pripojiť mapu. '+d.error:d.error);return}
  if(d.ready){workerReady=true;
- $('engine').textContent=d.backend+' · 3.0';$('primary').onclick=capture
+ $('engine').textContent=d.backend+' · 3.1';$('primary').onclick=capture
  idle('Pohni telefónom do strán. Keď sa určí mierka, namier kruh na podlahu a ulož prvý pohľad.');return
  }
  if(d.step===1){
@@ -737,6 +765,7 @@ function before(renderer){
  worker.postMessage({epoch,mode,w,h,rgba,p,k,base:first.k},[rgba.buffer])
  }catch(e){idle(e.message)}
 }
+$('legacy').onchange=()=>{$('gpu').disabled=$('legacy').checked}
 function start(){
  ;({camera,scene}=XR8.Threejs.xrScene())
  let geo=new THREE.BoxGeometry(.30,.30,.30)
@@ -753,11 +782,12 @@ function start(){
  say('Načítavam SIFT…')
  worker=new Worker(URL.createObjectURL(new Blob([$('math').textContent,'\n',$('worker').textContent],{type:'text/javascript'})),{type:'module'})
  worker.onmessage=result;worker.onerror=e=>{auto=false;say('Worker · '+(e.message||'chyba pri spustení. Stlač Nová mapa.'))}
- worker.postMessage({init:true,base:new URL('./wasm/',location.href).href,legacy:$('legacy').checked})
+ worker.postMessage({init:true,gpuURL:$('gpu').checked&&!$('legacy').checked?new URL('./gpu-sift.mjs?v=31',location.href).href:null,base:new URL('./wasm/',location.href).href,legacy:$('legacy').checked})
 }
 $('primary').onclick=async()=>{
  if(!isSecureContext||!navigator.mediaDevices||location.protocol==='file:')return say('Otvor web cez HTTPS v Safari alebo Chrome.')
  $('primary').disabled=true;$('test').disabled=true
+ $('gpu').disabled=$('legacy').disabled=true
  try{
  let permission=window.DeviceMotionEvent?.requestPermission?.()
  if(permission&&await permission!=='granted')throw Error('Chýba prístup k pohybu telefónu.')
