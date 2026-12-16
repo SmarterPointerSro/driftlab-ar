@@ -82,25 +82,20 @@ EMSCRIPTEN_KEEPALIVE int dl_init(int n,const double* xyz,int m,const int* index,
 }
 EMSCRIPTEN_KEEPALIVE const double* dl_result(){return drift::result;}
 EMSCRIPTEN_KEEPALIVE const int* dl_ids(){return drift::ids.data();}
-EMSCRIPTEN_KEEPALIVE int dl_frame(const uint8_t* rgba,int w,int h,const double* k){
+EMSCRIPTEN_KEEPALIVE int dl_features(const float* kp,const uint8_t* desc,int count,int w,int h,const double* k){
  return Guard([&]{
   using namespace drift;
-  if(model.obs.empty()||w<=0||h<=0||w>2048||h>2048)return -1;
-  double start=emscripten_get_now();
-  std::vector<uint8_t> rgb(w*h*3);
-  for(int j=0;j<w*h;j++)std::copy_n(rgba+j*4,3,&rgb[j*3]);
-  int count=cw_extract(rgb.data(),w,h);
-  if(count<0)return -1;
+  if(count<0||count>100000||model.obs.empty()||w<=0||h<=0)return -1;
   double extracted=emscripten_get_now();
-  result[14]=extracted-start;
+  result[14]=0;
   std::set<std::pair<int,int>> seen;
   std::vector<int> all;
-  const float* kp=cw_keypoints();
+
   for(int i=0;i<count;i++)if(seen.emplace(int(kp[i*6]/4),int(kp[i*6+1]/4)).second)all.push_back(i);
   std::vector<int> query;
   const int limit=std::min(1100,int(all.size()));
   for(int i=0;i<limit;i++)query.push_back(all[i*all.size()/limit]);
-  const uint8_t* desc=cw_descriptors();
+
   std::vector<std::map<int,int>> votes(model.points.size());
   for(const auto& v:model.obs){
    int first=INT_MAX,second=INT_MAX,which=-1;
@@ -132,6 +127,21 @@ EMSCRIPTEN_KEEPALIVE int dl_frame(const uint8_t* rgba,int w,int h,const double* 
   }
   result[15]=emscripten_get_now()-extracted;
   return solve(pixels,points,indices,w,h,k);
+ });
+}
+EMSCRIPTEN_KEEPALIVE int dl_frame(const uint8_t* rgba,int w,int h,const double* k){
+ return Guard([&]{
+  using namespace drift;
+  if(model.obs.empty()||w<=0||h<=0||w>2048||h>2048)return -1;
+  double start=emscripten_get_now();
+  std::vector<uint8_t> rgb(w*h*3);
+  for(int j=0;j<w*h;j++)std::copy_n(rgba+j*4,3,&rgb[j*3]);
+  int count=cw_extract(rgb.data(),w,h);
+  if(count<0)return -1;
+  double extracted=emscripten_get_now();
+  int n=dl_features(cw_keypoints(),cw_descriptors(),count,w,h,k);
+  result[14]=extracted-start;
+  return n;
  });
 }
 }

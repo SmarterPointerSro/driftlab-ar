@@ -29,6 +29,10 @@ for(let i=0;i<3;i++){
  assert(r.xyz.every(x=>xyz.includes(x)))
  console.log('PnP',r.n,r.rms,performance.now()-clock.start)
 }
+const put=a=>{const ptr=mod._malloc(a.byteLength);mod.HEAPU8.set(new Uint8Array(a.buffer),ptr);return ptr}
+const ptrs=[put(new Float32Array(features.flatMap(x=>x.kp))),put(new Uint8Array(features.flatMap(x=>Array.from(x.d)))),put(new Float64Array([430,425,240,180]))]
+assert(mod._dl_features(ptrs[0],ptrs[1],features.length,w,h,ptrs[2])>30)
+ptrs.forEach(p=>mod._free(p))
 assert.throws(()=>api.localizeFrame({...f,rgba:new Uint8Array(rgba.length)},k,{start:performance.now()}),/bez spoľahlivej zhody/)
 console.log('PASS')
 

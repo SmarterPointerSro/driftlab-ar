@@ -9,7 +9,7 @@ cd upstream
 trap 'for f in "$COLMAP_WASM_DIR"/build/*.log; do tail -15 "$f" || true; done' ERR
 printf '\n' >>native/entry/web.cc
 cat ../localizer.cc >>native/entry/web.cc
-sed -i 's/_cw_map_end$/_cw_map_end,_dl_init,_dl_frame,_dl_result,_dl_ids/' native/entry/CMakeLists.txt
+sed -i 's/_cw_map_end$/_cw_map_end,_dl_init,_dl_frame,_dl_result,_dl_ids,_dl_features/' native/entry/CMakeLists.txt
 sed -i 's/cmake --build \$B\/colmap >>/cmake --build $B\/colmap --target colmap_web >>/' native/build.sh
 node scripts/build-wasm.mjs
 mkdir -p ../wasm
