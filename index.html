@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
-<title>Drift Lab · 3D · 2.5</title>
+<title>Drift Lab · 3D · 3.0</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#e8f4ff;background:#08121b;font:15px/1.45 system-ui}main{max-width:620px;margin:auto;padding:20px;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px}
 header,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:21px;letter-spacing:-.7px}em{color:#67efbf;font-style:normal}small,#engine{color:#b4cad6;font:12px monospace}
@@ -61,8 +61,8 @@ body.mapped .stats small{font-size:10px}
 }
 </style></head>
 <body><canvas id="video"></canvas><main>
-<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v2.5</span><button id="reset">Nová mapa</button></header>
-<div id="intro"><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
+<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v3.0</span><button id="reset">Nová mapa</button></header>
+<div id="intro"><label><input id="legacy" type="checkbox"> Porovnať so starou relokalizáciou v JavaScripte</label><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
 <ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí smer. Kocka sa zobrazí až po rekonštrukcii podlahy a PnP. Potom ju môžeš premiestniť ťuknutím.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>COLMAP vytvorí mapu iba z obrázkov. Potom ju zarovná s 8th Wall cez Sim(3). Po 8. fotke nechaj miesto v zábere. Po reštarte pohni telefónom mierne do strán a zastav. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" checked id="fresh" style="width:20px;height:20px;accent-color:#68efbf"> Reštartovať 8th Wall po SfM</label><small>Mapa a kotva zostanú uložené. Vypnutím otestuješ pôvodné zarovnanie 2.1.</small></div>
 <section><div id="tools"><button id="proxyToggle" aria-pressed="true">● Proxy</button><button id="inlierToggle" aria-pressed="true">● Inliery</button><button id="restart">Reset 8th</button></div><div id="progress"><span id="counter">0 / 8</span><div id="steps"></div></div><div class="stats"><div><small id="label">3D body</small><strong id="points">—</strong></div><div><small>Inliery</small><strong id="inliers">—</strong></div><div><small>RMS · px</small><strong id="rms">—</strong></div><div id="duration"><small>Čas · ms</small><strong id="ms">—</strong></div></div>
 <details id="diag" hidden><summary id="quality"></summary><div id="times"></div><div id="dims"></div><div id="rows"></div></details><p role="status" id="msg">Reset 8th zachová mapu. Nová mapa alebo obnovenie stránky ju vymaže.</p>
@@ -368,10 +368,37 @@ function addPhoto(f,feats){
    xyz.push(X)
    for(let [i,j] of pt.obs)banks[i].push({X,d:views[i].feats[j].d})
  }
- proxy=banks;calibration=rec.k;frames.length=0
+ if(native){
+   initLocalizer(xyz,banks)
+   proxy=true
+ }else proxy=banks
+ calibration=rec.k;frames.length=0
  const cam=rec.poses[0]&&inv(rec.poses[0])
  const surface=cam?support(xyz,act(T,mul(cam.t,T.s)),mv(T.R,mv(cam.R,ray(rec.k,[v.w/2,v.h/2])))):null
  return {step:2,xyz,surface,n:rec.cloud.length,registered:rec.n,cm:T.cm,deg:T.deg,rows:T.rows,scale:T.s,focal:rec.k.fx}
+}
+let native=false,landmarks=[]
+function initLocalizer(xyz,banks){
+ const lookup=new Map(xyz.map((x,i)=>[x,i]))
+ const obs=banks.flat(),idx=new Int32Array(obs.length),D=new Uint8Array(128*obs.length)
+ obs.forEach(({X,d},i)=>{
+   if(!lookup.has(X)||d.length!==128)throw Error('Chyba mapy')
+   idx[i]=lookup.get(X);D.set(d,i*128)
+ })
+ const n=buffer(new Float64Array(xyz.flat()),a=>buffer(idx,b=>buffer(D,c=>M._dl_init(xyz.length,a,obs.length,b,c))))
+ if(n!==xyz.length)throw Error('COLMAP · chyba inicializácie mapy')
+ landmarks=xyz
+}
+function localizeFrame(f,k,clock){
+ const n=buffer(f.rgba,image=>buffer(new Float64Array([k.fx,k.fy,k.cx,k.cy]),K=>M._dl_frame(image,f.w,f.h,K)))
+ if(n<0)throw Error('COLMAP · '+M.UTF8ToString(M._cw_error()).slice(0,120))
+ const o=M._dl_result()/8,a=Array.from(M.HEAPF64.subarray(o,o+16))
+ clock.match=clock.start+a[14];clock.pnp=clock.match+a[15]
+ if(n<10)throw Error('COLMAP PnP · '+a[12]+' párov bez spoľahlivej zhody. Namier na pôvodné miesto.')
+ const off=M._dl_ids()/4
+ const xyz=Array.from(M.HEAP32.subarray(off,off+n),id=>landmarks[id])
+ const p={R:[a.slice(0,3),a.slice(3,6),a.slice(6,9)],t:a.slice(9,12)}
+ return {p,xyz,total:a[12],n,rms:a[13]}
 }
 function localize(feats,k,clock){
  // Vote across the eight descriptor banks and enforce unique landmark and pixel correspondences.
@@ -432,11 +459,13 @@ self.onmessage=async({data:f})=>{
  }
  try{
  if(f.init){
- const base='https://cdn.jsdelivr.net/npm/colmap-wasm@0.1.0/wasm/'
+ const base=f.legacy?'https://cdn.jsdelivr.net/npm/colmap-wasm@0.1.0/wasm/':f.base
  const mod=await import(base+'colmap.mjs')
  M=await mod.default({locateFile:n=>base+n})
+ native=!f.legacy
+ if(native&&typeof M._dl_frame!=='function')throw Error('Chýba dl_frame')
  sift({w:128,h:128,rgba:new Uint8Array(128*128*4)})
- backend='COLMAP SfM'
+ backend=native?'COLMAP C++':'SIFT + JS'
  postMessage({ready:true,backend});return
  }
  if(f.undo&&!proxy){
@@ -445,13 +474,14 @@ self.onmessage=async({data:f})=>{
  }
  if(!M)throw Error("COLMAP sa nenačítal. Skontroluj internet a stlač Nová mapa.")
  if(proxy)clock={start:performance.now()}
- const feats=sift(f)
- if(clock)clock.match=performance.now()
- if(feats.length<24)throw Error('Málo detailov. Skús lepšie osvetlené miesto s textúrou.')
+ const feats=native&&proxy?null:sift(f)
+ if(clock&&feats)clock.match=performance.now()
+ if(feats&&feats.length<24)throw Error('Málo detailov. Skús lepšie osvetlené miesto s textúrou.')
  if(!proxy){postMessage(addPhoto(f,feats));return}
  // Transfer COLMAP calibration across changes to the viewport crop.
  let sx=f.k.fx/f.base.fx,sy=f.k.fy/f.base.fy
- let r=localize(feats,{fx:calibration.fx*sx,fy:calibration.fy*sy,cx:f.k.cx+(calibration.cx-f.base.cx)*sx,cy:f.k.cy+(calibration.cy-f.base.cy)*sy},clock)
+ let K={fx:calibration.fx*sx,fy:calibration.fy*sy,cx:f.k.cx+(calibration.cx-f.base.cx)*sx,cy:f.k.cy+(calibration.cy-f.base.cy)*sy}
+ let r=native?localizeFrame(f,K,clock):localize(feats,K,clock)
  postMessage({step:3,epoch:f.epoch,xyz:r.xyz,n:r.n,rms:r.rms,total:r.total,fix:compose(inv(f.p),r.p),timing:timing()})
  }catch(e){postMessage({epoch:f.epoch,error:e.message,timing:timing()})}
 }
@@ -643,10 +673,10 @@ function result({data:d}){
  }
  if(d.error&&mode===8)populate(yellow,[])
  if(d.progress){say(d.progress);return}
- if(d.error&&!workerReady){say('Chyba COLMAP WASM. Skontroluj internet a stlač Nová mapa.');return}
+ if(d.error&&!workerReady){say('Chyba WASM. Skús Nová mapa a zapni porovnávací režim JS.');return}
  if(d.error){$('inliers').textContent=$('rms').textContent='—';idle(rebind?'Mapa uložená. Namier na pôvodný záber a stlač Pripojiť mapu. '+d.error:d.error);return}
  if(d.ready){workerReady=true;
- $('engine').textContent=d.backend+' · 2.5';$('primary').onclick=capture
+ $('engine').textContent=d.backend+' · 3.0';$('primary').onclick=capture
  idle('Pohni telefónom do strán. Keď sa určí mierka, namier kruh na podlahu a ulož prvý pohľad.');return
  }
  if(d.step===1){
@@ -723,7 +753,7 @@ function start(){
  say('Načítavam SIFT…')
  worker=new Worker(URL.createObjectURL(new Blob([$('math').textContent,'\n',$('worker').textContent],{type:'text/javascript'})),{type:'module'})
  worker.onmessage=result;worker.onerror=e=>{auto=false;say('Worker · '+(e.message||'chyba pri spustení. Stlač Nová mapa.'))}
- worker.postMessage({init:true})
+ worker.postMessage({init:true,base:new URL('./wasm/',location.href).href,legacy:$('legacy').checked})
 }
 $('primary').onclick=async()=>{
  if(!isSecureContext||!navigator.mediaDevices||location.protocol==='file:')return say('Otvor web cez HTTPS v Safari alebo Chrome.')
