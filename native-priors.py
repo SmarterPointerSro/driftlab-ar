@@ -53,6 +53,8 @@ replace('const auto rec = manager->Get(0);','''const auto rec = manager->Get(0);
       BundleAdjustmentConfig config;
       for (const image_t id : rec->RegImageIds()) config.AddImage(id);
       auto ba=options.mapper.BundleAdjustment();
+      // Only unlock the shared principal point in final pose-prior BA.
+      ba.refine_principal_point=true;
       ba.ceres->solver_options.num_threads=1;
       ba.ceres->solver_options.max_num_iterations=50;
       ba.ceres->auto_select_solver_type=true;

@@ -6,7 +6,7 @@ git init -q upstream
 git -C upstream fetch --depth 1 https://github.com/obraia/colmap-wasm.git ec1f1bc2ecac44d7d110edef9eb297419be57cfb
 git -C upstream checkout --detach FETCH_HEAD
 cd upstream
-python3 ../native-priors.py
+python3 ../native-priors.py # v3.9 final BA refines cx, cy
 trap 'for f in "$COLMAP_WASM_DIR"/build/*.log; do tail -15 "$f" || true; done' ERR
 printf '\n' >>native/entry/web.cc
 cat ../localizer.cc >>native/entry/web.cc
