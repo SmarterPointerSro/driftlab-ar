@@ -1,0 +1,1046 @@
+<!doctype html>
+<html lang="sk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<title>Drift Lab · 3D · 3.6</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e8f4ff;background:#08121b;font:15px/1.45 system-ui}main{max-width:620px;margin:auto;padding:20px;min-height:100svh;display:flex;flex-direction:column;justify-content:center;gap:16px}
+header,nav,.stats{display:flex;align-items:center;justify-content:space-between;gap:8px}header b{font-size:21px;letter-spacing:-.7px}em{color:#67efbf;font-style:normal}small,#engine{color:#b4cad6;font:12px monospace}
+h1{font-size:clamp(34px,7vw,52px);letter-spacing:-1.6px;line-height:1.04;margin:16px 0}
+p,li{color:#c3d6e0}ol{padding-left:22px}li{margin:8px 0}button{border:none;background:#20374a;color:#ecf7ff;border-radius:14px;cursor:pointer;font:600 14px system-ui;padding:15px 12px;flex:auto}button:disabled{opacity:.5}#primary{background:#68efbf;color:#052c25;flex:3}#reset{flex:0;padding:9px 14px}
+.stats div{background:#192d3d;flex:1;padding:10px;border-radius:12px}strong{display:block;font:600 18px monospace}#msg{min-height:43px;margin:12px 0;color:#fff}#video{position:fixed;inset:0;width:100%;height:100%;visibility:hidden}body.ar #video{visibility:visible}body.ar #intro,body.ar #test,body.ar footer{display:none}body.ar main{position:relative;justify-content:space-between;height:100dvh;padding:12px 12px max(16px,env(safe-area-inset-bottom));pointer-events:none}body.ar header,body.ar section{background:#08121be8;border-radius:18px;padding:12px;pointer-events:auto}
+body.ar main:after{content:"";position:fixed;top:50%;left:50%;width:14px;height:14px;transform:translate(-50%,-50%);border:2px solid white;box-shadow:0 0 0 2px #122334;border-radius:50%}footer{font-size:12px;color:#99b3c2}#auto{display:none}body.mapped #auto{display:inline-block}#auto.on{background:#376b64}
+body.ar{overflow:hidden;background:#000}
+body.ar #video{position:fixed!important;inset:0!important;margin:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;display:block}
+body.ar main{position:fixed;inset:0;margin:auto;min-height:0;width:100%;height:100vh;height:100dvh;padding-top:max(8px,env(safe-area-inset-top));z-index:2}
+body.ar main:after{position:absolute;z-index:-1}
+body.ar header{padding:5px 10px;background:#08121bbd}body.ar header b{font-size:16px}
+body.ar section{padding:9px;background:#08121bd9}body.ar .stats div{padding:4px 8px}body.ar strong{font-size:15px}
+body.ar #msg{font-size:13px;margin:6px 0;min-height:0}body.ar #engine{font-size:11px}
+@media (max-height:520px){body.ar main{max-width:none}body.ar section{width:42%;align-self:flex-end}body.ar header{align-self:flex-start;gap:14px}body.ar button{padding:8px}body.ar .stats div{padding:3px}}
+#progress,#undo{display:none}body.ar #progress{display:flex;align-items:center;gap:10px;font:12px monospace;margin:0 0 8px}#steps{display:flex;gap:4px;flex:1}#steps i{height:5px;border-radius:4px;background:#38515f;flex:1}#steps i.done{background:#68efbf}body.ar:not(.mapped) #undo:not([hidden]){display:block}
+details{font:12px/1.6 monospace;padding-top:6px;color:#95fbd6}summary{cursor:pointer}#rows{max-height:14vh;overflow:auto;white-space:pre;color:white}html,body{margin:0;max-width:100%;-webkit-text-size-adjust:100%}
+body.ar main,body.ar main *{box-sizing:border-box!important;min-width:0}
+body.ar main{width:var(--vw)!important;height:var(--vh)!important;max-width:none!important;max-height:100dvh;inset:auto!important;left:var(--vx)!important;top:var(--vy)!important;margin:0!important;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));align-items:center;gap:6px}
+body.ar header,body.ar section{width:100%;max-width:580px;flex-shrink:0;overflow-wrap:anywhere}
+body.ar section{max-height:calc(var(--vh) - 88px - env(safe-area-inset-bottom) - env(safe-area-inset-top));overflow:auto;overscroll-behavior:contain}
+body.ar header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:5px}
+body.ar #engine{font:10px/1.3 monospace;text-align:center}
+body.ar #reset{font-size:12px;padding:10px}
+body.ar .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+body.ar .stats div{padding:5px 7px}
+body.ar nav{gap:6px}
+body.ar nav button{padding:13px 6px}
+body.mapped #progress,#tools{display:none}
+body.mapped #tools{display:grid;grid-template-columns:1fr 1fr 1fr 1.12fr;gap:5px;margin-bottom:6px}
+#tools button{padding:10px 3px;font-size:12px;white-space:nowrap}
+#tools button[aria-pressed=false]{opacity:.64}
+#tools button[aria-pressed=true]{background:#213949}
+#proxyToggle[aria-pressed=true]{color:#61cfff}
+#inlierToggle[aria-pressed=true]{color:#ffdc5a}
+#restart{color:#ffd4b1;background:#4b3329}
+body.mapped main:after{display:none}
+body.ar #msg{font-size:12px;line-height:1.35}
+@media (orientation:landscape) and (max-height:530px){
+ body.ar main{align-items:flex-end;justify-content:center}
+ body.ar header{position:absolute;top:8px;left:max(8px,env(safe-area-inset-left));width:42%}
+ body.ar section{width:47%;max-height:95%;align-self:flex-end}
+ body.ar nav button{padding:10px 4px}
+}
+#duration{display:none}
+body.mapped #duration{display:block}
+body.mapped .stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+body.mapped .stats div{padding:5px}
+body.mapped .stats small{font-size:clamp(10px,2.7vw,12px);white-space:nowrap}
+body.mapped .stats strong{font-size:clamp(11px,3.2vw,15px)}
+#times,#dims{color:#c4e6f4}
+@media (max-width:350px),(orientation:landscape) and (max-height:520px){
+body.ar header{gap:3px;padding:4px}
+body.ar header b{font-size:13px}
+body.ar header button#reset{font-size:11px;padding:10px 5px}
+body.mapped .stats strong{font-size:11px}
+body.mapped .stats small{font-size:10px}
+}
+.engines{display:grid;gap:6px;margin:12px 0;padding:12px;border-radius:14px;background:#132331}
+.engines label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.engines input{width:20px;height:20px;flex-shrink:0;accent-color:#68efbf}
+.engines small{margin-left:34px;font:13px/1.35 system-ui}
+.engines label:has(input:disabled){opacity:.55}
+#snapshot{background:#08121b;border:none;border-radius:12px;padding:8px;max-width:96vw;max-height:96dvh}
+#snapshot::backdrop{background:#020a10e8}
+#still{display:block;width:auto;height:auto;max-height:80dvh;max-width:90vw;margin:auto}
+#review,#back{padding:9px 14px;margin:6px 0;width:100%;font-size:13px}
+#worldToggle[aria-pressed=true]{color:#ff83e3}
+#worldCount{display:block;font:10px/1.1 monospace}
+#tools #worldToggle{padding:4px 1px}
+body.ar:not(.mapped) #tools{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+body:not(.mapped) #tools button:not(#worldToggle),body.mapped #tracking{display:none}
+#tracking{color:#c3d6e0;font-size:12px}
+#tools #worldToggle{flex:0 0 76px;min-height:38px}
+@media(max-width:360px),(max-height:520px){#tools button{font-size:10px;padding-inline:0}}
+</style></head>
+<body><canvas id="video"></canvas><main>
+<header><b><em>◈</em> Drift Lab</b><span id="engine">6 DoF · v3.6</span><button id="reset">Nová mapa</button></header>
+<div id="intro"><small>01 / EXPERIMENT S KAMEROU</small><h1>Nájdi znova<br><em>rovnaké miesto.</em></h1>
+<ol><li>Namier kruh na podlahu pri členitom objekte. Prvá fotka určí smer. Kocka sa zobrazí až po rekonštrukcii podlahy a PnP. Potom ju môžeš premiestniť ťuknutím.</li><li>Urob 8 fotiek po krátkom oblúku. Medzi zábermi prejdi 12–20 cm, zachovaj prekryv a na chvíľu zastav.</li><li>COLMAP overí zhody. 3D body vzniknú z kamier 8th Wall. Po 8. fotke nechaj miesto v zábere. Po reštarte pohni telefónom mierne do strán a zastav. Oranžový obrys ukazuje pôvodnú polohu, zelený opravenú.</li></ol><div class="engines">
+<label><input id="gpu" type="checkbox" checked> GPU SIFT · WebGPU</label>
+<small>Ak WebGPU nie je dostupné, použije sa CPU. Aktívny režim uvidíš hore.</small>
+<label><input id="legacy" type="checkbox"> Porovnať so starou verziou v JavaScripte</label>
+</div><label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="fresh" style="width:20px;height:20px;accent-color:#68efbf"> Reštartovať 8th Wall po SfM</label><small>Predvolene pokračuje pôvodný tracking. Reset 8th umožní nové pripojenie mapy.</small></div>
+<section><div id="tools"><button id="worldToggle" aria-pressed="true" aria-label="3D body 8th Wall">✚ 8th<span id="worldCount">—</span></button><span id="tracking">Hľadám body 8th Wall…</span><button id="proxyToggle" aria-pressed="true">● Proxy</button><button id="inlierToggle" aria-pressed="true">● Inliery</button><button id="restart">Reset 8th</button></div><div id="progress"><span id="counter">0 / 8</span><div id="steps"></div></div><div class="stats"><div><small id="label">3D body</small><strong id="points">—</strong></div><div><small>Inliery</small><strong id="inliers">—</strong></div><div><small>RMS · px</small><strong id="rms">—</strong></div><div id="duration"><small>Čas · ms</small><strong id="ms">—</strong></div></div>
+<details id="diag" hidden><summary id="quality"></summary><div id="times"></div><div id="dims"></div><div id="projectionInfo"></div><div id="gate"></div><button id="review" hidden>PnP snímka</button><div id="rows"></div></details><p role="status" id="msg">Reset 8th zachová mapu. Nová mapa alebo obnovenie stránky ju vymaže.</p>
+<nav><button id="undo" hidden>Späť</button><button id="primary">Spustiť AR</button><button id="test">Test 3D</button><button id="auto">Auto vyp.</button></nav>
+</section>
+<footer>8th Wall · Three.js · COLMAP WASM · P3P + RANSAC<br>Test používa syntetické dáta. Mierka závisí od trackingu a RMS meria reprojekciu. Knižnice sa načítavajú z jsDelivr.</footer></main>
+<dialog id="snapshot"><canvas id="still"></canvas><button id="back">Späť na živý obraz</button></dialog>
+<script id="math">// Coordinates are right handed: +x right, +y down, +z forward (CV).
+// Pose p maps reference coordinates into the camera. All matrices row major.
+const add=(a,b)=>a.map((x,i)=>x+b[i]), sub=(a,b)=>a.map((x,i)=>x-b[i])
+const mul=(a,k)=>a.map(x=>x*k),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0)
+const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u]
+const len=a=>Math.hypot(...a),unit=a=>mul(a,1/len(a)),I=()=>[[1,0,0],[0,1,0],[0,0,1]]
+const tr=A=>A[0].map((_,i)=>A.map(r=>r[i])),mv=(A,v)=>A.map(r=>dot(r,v)),mm=(A,B)=>A.map(r=>mv(tr(B),r))
+const act=(p,x)=>add(mv(p.R,x),p.t),inv=p=>({R:tr(p.R),t:mul(mv(tr(p.R),p.t),-1)})
+const compose=(a,b)=>({R:mm(a.R,b.R),t:act(a,b.t)})
+const ray=(k,u)=>unit([(u[0]-k.cx)/k.fx,(u[1]-k.cy)/k.fy,1])
+const project=(k,[x,y,z])=>[x*k.fx/z+k.cx,y*k.fy/z+k.cy]
+function err(p,k,m){
+ const q=act(p,m.X)
+ return q[2]>.05?len(sub(project(k,q),m.u)):Infinity
+}
+// Estimate y = ax + bz + c in the metric proxy. Never assume that XR zero is the floor.
+function support(points,O,D){
+ if(!O||!D||D[1]>-.12)return null
+ const nearby=points.filter(p=>{
+   const v=sub(p,O),t=dot(v,D)
+   return t>.12&&t<5&&len(sub(v,mul(D,t)))<.75
+ }).sort((a,b)=>len(cross(sub(a,O),D))-len(cross(sub(b,O),D))).slice(0,240)
+ if(nearby.length<8)return null
+ let seed=127,best=null
+ const pick=()=>nearby[(seed=Math.imul(seed,1664525)+1013904223>>>0)%nearby.length]
+ const row=([x,y,z])=>[x,z,1]
+ function check(q){
+   if(!q||Math.hypot(q[0],q[1])>.22)return null
+   const den=D[1]-q[0]*D[0]-q[1]*D[2]
+   if(den>-.10)return null
+   const t=(dot(row(O),q)-O[1])/den
+   if(!(t>.2&&t<5))return null
+   const hit=add(O,mul(D,t))
+   let ok=nearby.filter(p=>Math.abs(dot(row(p),q)-p[1])<.025&&len(sub(p,hit))<.68)
+   if(ok.length<8)return null
+   let near=0,score=0,angles=[]
+   for(let p of ok){
+     let [x,y,z]=sub(p,hit),dist=Math.hypot(x,z)
+     if(dist<.27)near++
+     score+=1/(1+25*dist*dist)
+     angles.push(Math.atan2(z,x))
+   }
+   if(near<2)return null
+   angles.sort((a,b)=>a-b);angles.push(angles[0]+2*Math.PI)
+   if(angles.some((a,i)=>i&&a-angles[i-1]>Math.PI+.04))return null
+   return {ok,score,hit,normal:unit([-q[0],1,-q[1]])}
+ }
+ for(let i=0;i<450;i++){
+   let sample=[pick(),pick(),pick()]
+   let r=check(linear(sample.map(row),sample.map(p=>p[1])))
+   if(r&&(!best||r.score>best.score))best=r
+ }
+ if(!best)return null
+ let A=best.ok.map(row),B=tr(A)
+ return check(linear(mm(B,A),mv(B,best.ok.map(p=>p[1]))))
+}
+
+function triangulate(a,b,u,v){
+ const A=inv(a.p),B=inv(b.p),d=mv(A.R,ray(a.k,u)),e=mv(B.R,ray(b.k,v))
+ const w=sub(B.t,A.t),c=dot(d,e),det=1-c*c
+ if(len(w)<.10||det<.003)return null
+ const s=(dot(w,d)-c*dot(w,e))/det,t=s*c-dot(w,e)
+ if(Math.min(s,t)<.2||Math.max(s,t)>10)return null
+ const X=mul(add(add(A.t,mul(d,s)),add(B.t,mul(e,t))),.5)
+ return err(a.p,a.k,{X,u})<2.5&&err(b.p,b.k,{X,u:v})<2.5?X:null
+}
+function linear(A,b){
+ const n=b.length,M=A.map((r,i)=>[...r,b[i]])
+ for(let j=0;j<n;j++){
+ let h=j;for(let i=j+1;i<n;i++)if(Math.abs(M[i][j])>Math.abs(M[h][j]))h=i
+ ;[M[h],M[j]]=[M[j],M[h]]
+ let d=M[j][j];if(Math.abs(d)<1e-11)return null
+ for(let k=j;k<=n;k++)M[j][k]/=d
+ for(let i=0;i<n;i++)if(i!==j){let f=M[i][j];for(let k=j;k<=n;k++)M[i][k]-=f*M[j][k]}
+ }
+ return M.map(r=>r[n])
+}
+function rot(w){
+ let n=len(w);if(n<1e-12)return I()
+ let v=unit(w),c=Math.cos(n),s=Math.sin(n)
+ return tr(I().map(e=>add(add(mul(e,c),mul(cross(v,e),s)),mul(v,(1-c)*dot(v,e)))))
+}
+function basis([a,b,c]){
+ let x=unit(sub(b,a)),z=unit(cross(x,sub(c,a)))
+ return [x,cross(z,x),z]
+}
+// Numerical P3P. Solve the three cosine-law constraints with multiple positive depth seeds.
+function hypotheses(sample,k){
+ const X=sample.map(m=>m.X),d=sample.map(m=>ray(k,m.u)),edges=[[0,1],[1,2],[2,0]]
+ let L=edges.map(([i,j])=>len(sub(X[i],X[j]))),cos=edges.map(([i,j])=>dot(d[i],d[j]))
+ if(Math.min(...L)<.055||Math.min(...cos) < -0.5||len(cross(sub(X[0],X[1]),sub(X[0],X[2])))<.012)return []
+ let D=Math.max(...L.map((l,i)=>l/Math.sqrt(Math.max(1e-9,2-2*cos[i]))))
+ let out=[]
+ for(let seed of [[1,1,1],[.7,1,1],[1,.7,1],[1,1,.7],[1,.65,.65],[.65,1,.65],[.65,.65,1]]){
+ let z=mul(seed,D)
+ for(let it=0;it<14;it++){
+ let f=[],J=[]
+ edges.forEach(([i,j],h)=>{
+ let r=[0,0,0],c=cos[h]
+ r[i]=2*(z[i]-c*z[j]);r[j]=2*(z[j]-c*z[i]);J.push(r)
+ f.push(L[h]**2-z[i]**2-z[j]**2+2*c*z[i]*z[j])
+ })
+ if(len(f)<1e-8){
+ let Y=d.map((r,i)=>mul(r,z[i])),R=mm(tr(basis(Y)),basis(X)),t=sub(Y[0],mv(R,X[0]))
+ if(!out.some(p=>len(sub(t,p.t))<1e-5))out.push({R,t})
+ break
+ }
+ let step=linear(J,f);if(!step)break
+ z=add(z,step);if(Math.min(...z)<.05||Math.max(...z)>30)break
+ }
+ }
+ return out
+}
+function refine(p,k,data){
+ for(let iter=0;iter<12;iter++){
+ let A=Array.from({length:6},()=>Array(6).fill(0)),b=Array(6).fill(0)
+ for(let m of data){
+ let q=act(p,m.X),[x,y,z]=q,e=sub(m.u,project(k,q)),wt=Math.min(1,2/len(e))
+ let J=[[k.fx/z,0,-k.fx*x/z**2],[0,k.fy/z,-k.fy*y/z**2]]
+ J.forEach((v,i)=>{
+ let r=[...v,...cross(q,v)]
+ for(let j=0;j<6;j++){b[j]+=wt*r[j]*e[i];for(let h=0;h<6;h++)A[j][h]+=wt*r[j]*r[h]}
+ })
+ }
+ let h=linear(A,b);if(!h||len(h)<1e-8)break
+ p=compose({R:rot(h.slice(3)),t:h.slice(0,3)},p)
+ }
+ return p
+}
+function pnp(data,k){
+ if(data.length<12)return null
+ let best=[],p,limit=220
+ for(let j=0;j<limit;j++){
+ let sample=Array.from({length:3},()=>data[Math.floor(Math.random()*data.length)])
+ for(let q of hypotheses(sample,k)){
+ let good=data.filter(m=>err(q,k,m)<4)
+ if(good.length>best.length){
+ best=good;p=q;limit=Math.min(limit,Math.max(28,Math.ceil(-8/Math.log(1-(good.length/data.length)**3))))
+ }
+ }
+ }
+ if(best.length<10)return null
+ for(let i=0;i<3;i++){p=refine(p,k,best);best=data.filter(m=>err(p,k,m)<3);if(best.length<10)return null}
+ const rms=Math.sqrt(best.reduce((s,m)=>s+err(p,k,m)**2,0)/best.length)
+ const cells=new Set(best.map(m=>m.u.map(x=>Math.floor(x/48)).join(',')))
+ const U=best.map(m=>m.u),avg=mul(U.reduce(add),1/U.length),V=U.map(x=>sub(x,avg))
+ let [[xx,xy],[yx,yy]]=mm(tr(V),V)
+ if(!Number.isFinite(rms)||cells.size<5||best.length<data.length*.3||rms>2.4||(xx*yy-xy*yx)/((xx+yy)*V.length)<220)return null
+ return {p,rms,n:best.length,xyz:best.map(m=>m.X)}
+}
+function verify(){
+ const k={fx:520,fy:515,cx:240,cy:320},a={p:{R:I(),t:[0,0,0]},k},b={p:{R:rot([0,.07,0]),t:[-.34,.02,.01]},k}
+ let truth={R:rot([.08,-.13,.06]),t:[.14,-.10,.19]},data=[]
+ const noise=u=>u.map(v=>v+.35*(Math.random()-.5))
+ for(let i=0;i<130;i++){
+ let X=[Math.random()*1.3-.65,Math.random()*1.6-.8,1.8+Math.random()*1.4]
+ let Y=triangulate(a,b,noise(project(k,X)),noise(project(k,act(b.p,X))))
+ if(Y)data.push({X:Y,u:i%4?noise(project(k,act(truth,X))):[480*Math.random(),640*Math.random()]})
+ }
+ let r=pnp(data,k)
+ if(!r)throw Error('PnP bez konsenzu')
+ let delta=compose(inv(r.p),truth)
+ return {cm:100*len(delta.t),deg:Math.acos(Math.min(1,(delta.R[0][0]+delta.R[1][1]+delta.R[2][2]-1)/2))*180/Math.PI,n:r.n,rms:r.rms}
+}
+</script>
+<script id="worker" type="text/plain">let M,backend,gpuSift=null
+const frames=[]
+let proxy=null
+const mean=arr=>mul(arr.reduce(add),1/arr.length)
+const angle=R=>Math.acos(Math.max(-1,Math.min(1,(R[0][0]+R[1][1]+R[2][2]-1)/2)))
+const progress=text=>postMessage({progress:text})
+// Rotation-aware Sim(3) fit. C = -R^T t, world-from-camera orientations in CV convention.
+// Minimize centered position and basis vector differences, alternating positive scale and SO(3).
+function align(pairs){
+ function fit(rows){
+   const a=mean(rows.map(r=>r.a.t)), b=mean(rows.map(r=>r.b.t))
+   let x=rows.map(r=>sub(r.a.t,a)),y=rows.map(r=>sub(r.b.t,b))
+   let xx=x.reduce((s,v)=>s+dot(v,v),0),yy=y.reduce((s,v)=>s+dot(v,v),0)
+   if(!(xx>1e-10&&yy/rows.length>.0025))throw Error('Príliš krátka trajektória. Prejdi väčší oblúk.')
+   let R=mm(rows[0].b.R,tr(rows[0].a.R)),s=Math.sqrt(yy/xx)
+   for(let iteration=0;iteration<24;iteration++){
+     let H=I().map(v=>mul(v,0)),g=[0,0,0]
+     function residual(u,v,w){
+       let z=mv(R,u)
+       g=add(g,mul(cross(z,v),w))
+       for(let i=0;i<3;i++)for(let j=0;j<3;j++)H[i][j]+=w*((i===j?dot(z,z):0)-z[i]*z[j])
+     }
+     rows.forEach(({a,b},i)=>{
+       residual(mul(x[i],s),y[i],1)
+       tr(a.R).forEach((v,j)=>residual(v,tr(b.R)[j],.12*yy/rows.length))
+     })
+     let step=linear(H,g)
+     if(!step)throw Error('Neurčité zarovnanie kamier.')
+     R=mm(rot(step),R)
+     s=x.reduce((sum,v,i)=>sum+dot(mv(R,v),y[i]),0)/xx
+     if(!(s>0))throw Error('Nekonzistentné súradnice kamier.')
+     if(len(step)<1e-9)break
+   }
+   return {s,R,t:sub(b,mul(mv(R,a),s))}
+ }
+ const metrics=T=>pairs.map(({a,b,id})=>({id,cm:100*len(sub(act(T,mul(a.t,T.s)),b.t)),deg:angle(mm(mm(T.R,a.R),tr(b.R)))*180/Math.PI}))
+ let T=fit(pairs),rows=metrics(T)
+ const median=key=>rows.map(r=>r[key]).sort((a,b)=>a-b)[Math.floor(rows.length/2)]
+ const cm=Math.max(3,median('cm')*2.8),deg=Math.max(3,median('deg')*2.8)
+ const keep=pairs.filter((_,i)=>rows[i].cm<=cm&&rows[i].deg<=deg)
+ if(keep.length>=4&&keep.length<pairs.length){T=fit(keep);rows=metrics(T)}
+ if(!(median('deg')<12&&median('cm')<15))throw Error('Veľká nezhoda SfM a XR. Skús nový oblúk s väčším prekryvom.')
+ return {...T,rows,cm:median('cm'),deg:median('deg')}
+}
+// Mutual nearest neighbours with bidirectional ratio test. Preserve feature indices.
+function correspond(A,B){
+ const back=new Int32Array(B.length).fill(-1),d1=new Float64Array(B.length).fill(Infinity),d2=d1.slice()
+ let candidates=[]
+ for(let i=0;i<A.length;i++){
+   let x=A[i].d,best=-1,one=Infinity,two=Infinity
+   for(let j=0;j<B.length;j++){
+     let y=B[j].d,v=0
+     const stop=Math.max(two,d2[j])
+     for(let k=0;k<128;k+=4){
+       let a=x[k]-y[k],b=x[k+1]-y[k+1],c=x[k+2]-y[k+2],d=x[k+3]-y[k+3]
+       v+=a*a+b*b+c*c+d*d
+       if(v>=stop)break
+     }
+     if(v<one){two=one;one=v;best=j}else if(v<two)two=v
+     if(v<d1[j]){d2[j]=d1[j];d1[j]=v;back[j]=i}else if(v<d2[j])d2[j]=v
+   }
+   if(one<.8**2*two)candidates.push([i,best])
+ }
+ return candidates.filter(([i,j])=>back[j]===i&&d1[j]<.8**2*d2[j])
+}
+function checked(v){
+ if(v<0)throw Error('COLMAP · '+M.UTF8ToString(M._cw_error()).slice(0,170))
+ return v
+}
+function buffer(arr,cb){
+ const ptr=M._malloc(arr.byteLength)
+ try{M.HEAPU8.set(new Uint8Array(arr.buffer,arr.byteOffset,arr.byteLength),ptr);return cb(ptr)}
+ finally{M._free(ptr)}
+}
+// Only pixel-derived features, indices and image dimensions cross the mapper boundary.
+function reconstruct(images,w,h,pairLists){
+ checked(M._cw_map_begin(w,h))
+ try{
+   for(let i=0;i<images.length;i++){
+     let F=images[i],name=M.stringToNewUTF8('view'+i+'.png')
+     try{buffer(new Float32Array(F.flatMap(a=>a.kp)),ptr=>checked(M._cw_map_image(name,ptr,F.length)))}
+     finally{M._free(name)}
+   }
+   
+   for(let j=1;j<images.length;j++)for(let i=0;i<j;i++){
+     let pairs=pairLists[j][i]
+     if(pairs.length>=15)buffer(new Uint32Array(pairs.flat()),ptr=>checked(M._cw_map_matches(i,j,ptr,pairs.length)))
+   }
+   progress('COLMAP · geometrická verifikácia, kalibrácia a globálne SfM…')
+   let n=checked(M._cw_map_run(0))
+   if(n<5)throw Error('SfM registrovalo '+n+'/8 kamier. Potrebujem aspoň 5. Skús viac detailov v rôznych hĺbkach.')
+   function doubles(ptr,size){return Array.from(M.HEAPF64.subarray(ptr/8,ptr/8+size))}
+   let [f,cx,cy]=doubles(M._cw_res_camera(),3),raw=doubles(M._cw_res_poses(),13*images.length)
+   if(!(f>0&&Number.isFinite(f)))throw Error('Neplatná kalibrácia COLMAP.')
+   let poses=images.map((_,i)=>{
+     let p=raw.slice(13*i,13*i+13)
+     return p[0]?{R:[p.slice(1,4),p.slice(4,7),p.slice(7,10)],t:p.slice(10,13)}:null
+   })
+   let N=M._cw_res_num_points(),points=doubles(M._cw_res_points(),4*N),start=M._cw_res_tracks()/4
+   let tracks=M.HEAP32.subarray(start,start+M._cw_res_tracks_size()),cloud=[]
+   for(let i=0,j=0;i<N;i++){
+     let length=tracks[j++],obs=[]
+     for(let l=0;l<length;l++){
+       let id=tracks[j++],idx=tracks[j++]
+       if(poses[id]&&images[id][idx])obs.push([id,idx])
+     }
+     if(obs.length>=3&&points[i*4+3]<3.5)cloud.push({X:points.slice(i*4,i*4+3),obs})
+   }
+   if(cloud.length<24)throw Error('Len '+cloud.length+' stabilných 3D bodov. Nasnímaj členitejšiu scénu.')
+   return {poses,cloud,k:{fx:f,fy:f,cx,cy},n}
+ }finally{M._cw_map_end()}
+}
+// Use COLMAP for verified tracks only. Triangulate in the original XR session.
+function xrPoint(track,views){
+ const observations=track.map(([i,j])=>({i,j,a:views[i],u:views[i].feats[j].u}))
+ let X=null,best=Infinity
+ function distance(x,o){return err(o.a.p,o.a.k,{X:x,u:o.u})}
+ for(let i=0;i<observations.length;i++)for(let j=0;j<i;j++){
+   const a=observations[i],b=observations[j],x=triangulate(a.a,b.a,a.u,b.u)
+   if(!x)continue
+   const score=observations.reduce((s,o)=>s+Math.min(9,distance(x,o)**2),0)
+   if(score<best){best=score;X=x}
+ }
+ if(!X)return null
+ for(let iteration=0;iteration<5;iteration++){
+   const A=[[0,0,0],[0,0,0],[0,0,0]],b=[0,0,0]
+   for(const o of observations){
+     const {p,k}=o.a,[x,y,z]=act(p,X)
+     if(z<.1)continue
+     const e=sub(o.u,project(k,[x,y,z])),r=len(e)
+     if(r>4)continue
+     const weight=Math.min(1,1.5/Math.max(.001,r))
+     for(let i=0;i<2;i++){
+       const J=mul(sub(p.R[i],mul(p.R[2],(i?y:x)/z)),(i?k.fy:k.fx)/z)
+       for(let j=0;j<3;j++){
+         b[j]+=weight*J[j]*e[i]
+         for(let l=0;l<3;l++)A[j][l]+=weight*J[j]*J[l]
+       }
+     }
+   }
+   const dx=linear(A,b)
+   if(!dx||len(dx)<1e-6)break
+   X=add(X,dx)
+ }
+ const good=observations.filter(o=>distance(X,o)<3)
+ if(good.length<Math.max(2,Math.ceil(track.length/2)))return null
+ const rays=good.map(o=>sub(X,o.a.center))
+ if(!rays.some((a,i)=>rays.some((b,j)=>j<i&&len(sub(a,b))>.1&&len(cross(unit(a),unit(b)))>.054)))return null
+ return {X,good}
+}
+function addPhoto(f,feats){
+ const v={p:f.p,k:f.k,center:inv(f.p).t,feats,w:f.w,h:f.h}
+ if(frames.length&&(v.w!==frames[0].w||v.h!==frames[0].h))throw Error('Vráť telefón do pôvodnej orientácie.')
+ v.matches=frames.map((a,i)=>{
+   progress('SIFT · porovnávam nový pohľad s fotkou '+(i+1)+' / '+frames.length)
+   return correspond(a.feats,feats)
+ })
+ if(frames.length&&!v.matches.some(m=>m.length>=20))throw Error('Málo zhôd s predošlými fotkami. Zachovaj rovnaké detaily a skús znova.')
+ if(frames.length<7){
+   frames.push(v)
+   return {step:1,index:frames.length,n:feats.length}
+ }
+ const views=frames.concat(v)
+ const rec=reconstruct(views.map(v=>v.feats),v.w,v.h,views.map(v=>v.matches))
+ progress('Triangulujem overené body priamo v priestore 8th Wall…')
+ const banks=views.map(()=>[]),xyz=[],errors=[]
+ for(const pt of rec.cloud){
+   const point=xrPoint(pt.obs,views)
+   if(!point)continue
+   const {X,good}=point
+   xyz.push(X)
+   for(const {a,i,j,u} of good){
+     errors.push(err(a.p,a.k,{X,u})**2)
+     banks[i].push({X,d:a.feats[j].d})
+   }
+ }
+ if(xyz.length<24)throw Error('Len '+xyz.length+' spoľahlivých bodov XR. Vráť sa o pár fotiek a pri zábere zastav.')
+ const mapRms=Math.sqrt(errors.reduce((a,b)=>a+b,0)/errors.length)
+ if(native){
+   initLocalizer(xyz,banks)
+   proxy=true
+ }else proxy=banks
+ frames.length=0
+ const cam=inv(views[0].p)
+ const surface=support(xyz,cam.t,mv(cam.R,ray(views[0].k,[v.w/2,v.h/2])))
+ return {step:2,xyz,surface,n:xyz.length,registered:rec.n,mapRms,tracks:rec.cloud.length,counts:banks.map(b=>b.length),xrF:v.k.fx,focal:rec.k.fx}
+}
+let native=false,landmarks=[]
+function initLocalizer(xyz,banks){
+ const lookup=new Map(xyz.map((x,i)=>[x,i]))
+ const obs=banks.flat(),idx=new Int32Array(obs.length),D=new Uint8Array(128*obs.length)
+ obs.forEach(({X,d},i)=>{
+   if(!lookup.has(X)||d.length!==128)throw Error('Chyba mapy')
+   idx[i]=lookup.get(X);D.set(d,i*128)
+ })
+ const n=buffer(new Float64Array(xyz.flat()),a=>buffer(idx,b=>buffer(D,c=>M._dl_init(xyz.length,a,obs.length,b,c))))
+ if(n!==xyz.length)throw Error('COLMAP · chyba inicializácie mapy')
+ landmarks=xyz
+}
+function localizeFrame(f,k,clock,features=null){
+ let n,matchStart
+ if(features){
+   const kp=new Float32Array(features.length*6),desc=new Uint8Array(features.length*128)
+   features.forEach((pt,i)=>{kp.set(pt.kp,i*6);desc.set(pt.d,i*128)})
+   n=buffer(kp,a=>buffer(desc,b=>buffer(new Float64Array([k.fx,k.fy,k.cx,k.cy]),K=>{
+     matchStart=performance.now()
+     return M._dl_features(a,b,features.length,f.w,f.h,K)
+   })))
+ }else n=buffer(f.rgba,image=>buffer(new Float64Array([k.fx,k.fy,k.cx,k.cy]),K=>M._dl_frame(image,f.w,f.h,K)))
+ if(n<0)throw Error('COLMAP · '+M.UTF8ToString(M._cw_error()).slice(0,120))
+ const o=M._dl_result()/8,a=Array.from(M.HEAPF64.subarray(o,o+16))
+ if(!features)clock.match=clock.start+a[14]
+ clock.pnp=(matchStart??clock.match)+a[15]
+ if(n<10)throw Error('COLMAP PnP · '+a[12]+' párov bez spoľahlivej zhody. Namier na pôvodné miesto.')
+ const off=M._dl_ids()/4
+ const xyz=Array.from(M.HEAP32.subarray(off,off+n),id=>landmarks[id])
+ const p={R:[a.slice(0,3),a.slice(3,6),a.slice(6,9)],t:a.slice(9,12)}
+ return {p,xyz,total:a[12],n,rms:a[13]}
+}
+function localize(feats,k,clock){
+ // Vote across the eight descriptor banks and enforce unique landmark and pixel correspondences.
+ let votes=new Map()
+ for(let bank of proxy)for(let [a,q] of match(bank,feats)){
+   if(!votes.has(a.X))votes.set(a.X,new Map())
+   let row=votes.get(a.X);row.set(q,(row.get(q)||0)+1)
+ }
+ let choices=[]
+ for(let [X,row] of votes){
+   let rank=[...row].sort((a,b)=>b[1]-a[1])
+   if(rank.length>1&&rank[0][1]===rank[1][1])continue
+   choices.push({X,u:rank[0][0].u,v:rank[0][1]})
+ }
+ let used=new Set(),data=[]
+ for(let m of choices.sort((a,b)=>b.v-a.v))if(!used.has(m.u)){used.add(m.u);data.push(m)}
+ if(clock)clock.pnp=performance.now()
+ let r=pnp(data,k)
+ if(!r)throw Error('PnP · '+data.length+' párov bez spoľahlivej zhody. Namier na pôvodné miesto. Mapa a kotva ostali nezmenené.')
+ return {...r,total:data.length}
+}
+
+function match(A,B){
+ let out=[],used=new Set()
+ for(let p of A){
+ let first=Infinity,next=Infinity,best
+ for(let q of B){
+ let sum=0;for(let i=0;i<128&&sum<next;i++)sum+=(p.d[i]-q.d[i])**2
+ if(sum<first){next=first;first=sum;best=q}else if(sum<next)next=sum
+ }
+ if(first<.75**2*next&&B.length>1&&!used.has(best)){used.add(best);out.push([p,best])}
+ }
+ return out
+}
+function sift({rgba,w,h}){
+ let ptr=M._malloc(w*h*3),n
+ const bytes=()=>M.HEAPU8||new Uint8Array(M.HEAPF32.buffer)
+ try{let mem=bytes()
+ for(let i=0,j=ptr;i<rgba.length;i+=4){mem[j++]=rgba[i];mem[j++]=rgba[i+1];mem[j++]=rgba[i+2]}
+ n=M._cw_extract(ptr,w,h)
+ }finally{M._free(ptr)}
+ if(n<0)throw Error('SIFT')
+ const kp=M._cw_keypoints(),ds=M._cw_descriptors(),mem=bytes(),K=new Float32Array(mem.buffer,kp,6*n)
+ let feats=[],used=new Set()
+ for(let i=0;i<n;i++){
+ let u=[K[i*6],K[i*6+1]],cell=u.map(x=>Math.floor(x/4)).join(',')
+ if(used.has(cell))continue
+ used.add(cell);feats.push({u,kp:Array.from(K.subarray(6*i,6*i+6)),d:mem.slice(ds+128*i,ds+128*i+128)})
+ }
+ return feats.length>1100?Array.from({length:1100},(_,i)=>feats[Math.floor(i*feats.length/1100)]):feats
+}
+self.onmessage=async({data:f})=>{
+ let clock
+ function timing(){
+   if(!clock)return null
+   const end=performance.now()
+   return {total:end-clock.start,sift:(clock.match??end)-clock.start,match:clock.match===undefined?null:(clock.pnp??end)-clock.match,pnp:clock.pnp===undefined?null:end-clock.pnp}
+ }
+ try{
+ if(f.init){
+ const base=f.legacy?'https://cdn.jsdelivr.net/npm/colmap-wasm@0.1.0/wasm/':f.base
+ const suffix=f.legacy?'':'?v=31'
+ const mod=await import(base+'colmap.mjs'+suffix)
+ M=await mod.default({locateFile:n=>base+n+suffix})
+ native=!f.legacy
+ if(native&&typeof M._dl_frame!=='function')throw Error('Chýba dl_frame')
+ sift({w:128,h:128,rgba:new Uint8Array(128*128*4)})
+ if(f.gpuURL&&native&&self.navigator.gpu&&typeof M._dl_features==='function'){
+   try{
+     const {makeSift}=await import(f.gpuURL)
+     gpuSift=await makeSift(self.navigator.gpu)
+     await gpuSift.extract({w:128,h:128,rgba:new Uint8Array(128*128*4)})
+   }catch(e){console.warn('WebGPU SIFT',e);gpuSift?.close();gpuSift=null}
+ }
+ backend=gpuSift?'GPU SIFT':native?'CPU SIFT':'SIFT + JS'
+ postMessage({ready:true,backend});return
+ }
+ if(f.undo&&!proxy){
+   frames.pop()
+   postMessage({step:1,index:frames.length,n:frames.at(-1)?.feats.length||0,undo:true});return
+ }
+ if(!M)throw Error("COLMAP sa nenačítal. Skontroluj internet a stlač Nová mapa.")
+ if(proxy)clock={start:performance.now()}
+ const feats=gpuSift?await gpuSift.extract(f).catch(e=>{
+   console.warn(e);throw Error('Chyba WebGPU. Spusti novú mapu s vypnutým GPU SIFT.')
+ }):native&&proxy?null:sift(f)
+ if(clock&&feats)clock.match=performance.now()
+ if(feats&&feats.length<24)throw Error('Málo detailov. Skús lepšie osvetlené miesto s textúrou.')
+ if(!proxy){postMessage(addPhoto(f,feats));return}
+ const K=f.k
+ let r=native?localizeFrame(f,K,clock,feats):localize(feats,K,clock)
+ postMessage({step:3,epoch:f.epoch,xyz:r.xyz,n:r.n,rms:r.rms,total:r.total,pose:r.p,fix:compose(inv(f.p),r.p),timing:timing(),K,xrK:f.k,uv:r.xyz.map(X=>project(K,act(r.p,X)))})
+ }catch(e){postMessage({epoch:f.epoch,error:e.message,timing:timing()})}
+}
+</script>
+<script>
+const $=id=>document.getElementById(id),say=s=>$('msg').textContent=s
+let workerReady=false,worker,mode=0,scene,camera,box,ghost,anchor,requested=false,busy=false,auto=false,timeout,first,goal,goalQ,prev=0
+let root,blue,yellow,cloud=[],rebind=false,restarting=false,epoch=0,liveSession=false,automaticBefore=false
+function viewport(){
+ const v=window.visualViewport
+ const w=Math.min(innerWidth,v?.width||innerWidth,document.documentElement.clientWidth||innerWidth)
+ const h=Math.min(innerHeight,v?.height||innerHeight)
+ for(const [key,value] of Object.entries({vw:w,vh:h,vx:v?.offsetLeft||0,vy:v?.offsetTop||0}))
+   document.documentElement.style.setProperty('--'+key,value+'px')
+}
+viewport()
+window.addEventListener('resize',viewport)
+window.visualViewport?.addEventListener('resize',viewport)
+window.visualViewport?.addEventListener('scroll',viewport)
+let world,lastCount=-1,lastStatus=''
+function makeWorld(){
+ // XR points must not inherit the map similarity or the COLMAP intrinsics.
+ const geometry=new THREE.BufferGeometry()
+ geometry.setDrawRange(0,0)
+ const material=new THREE.ShaderMaterial({
+   transparent:true,depthTest:false,depthWrite:false,
+   uniforms:{xrProjection:{value:new THREE.Matrix4()},diameter:{value:8}},
+   vertexShader:`uniform float diameter;uniform mat4 xrProjection;
+     void main(){gl_Position=xrProjection*modelViewMatrix*vec4(position,1.);gl_PointSize=diameter;}`,
+   fragmentShader:`void main(){
+     vec2 q=abs(gl_PointCoord-.5);
+     float d=min(q.x,q.y);
+     if(d>.195)discard;
+     gl_FragColor=vec4(d<.106&&max(q.x,q.y)<.415?vec3(1.,.24,.81):vec3(.13,.02,.1),.98);
+   }`
+ })
+ const mesh=new THREE.Points(geometry,material)
+ mesh.frustumCulled=false;mesh.renderOrder=6;scene.add(mesh)
+ lastCount=-1;lastStatus=''
+ return mesh
+}
+function updateWorld(reality){
+ const points=reality?.trackingReason==='INITIALIZING'?[]:reality?.worldPoints||[]
+ let a=world.geometry.getAttribute('position'),n=0
+ if(points.length&&(!a||a.count<points.length)){
+   // Grow only when needed. Dispose the old WebGL buffer along with its geometry.
+   world.geometry.dispose()
+   world.geometry=new THREE.BufferGeometry()
+   a=new THREE.BufferAttribute(new Float32Array(3*THREE.MathUtils.ceilPowerOfTwo(Math.max(256,points.length))),3)
+   a.setUsage(THREE.DynamicDrawUsage)
+   world.geometry.setAttribute('position',a)
+ }
+ for(const point of points){
+   const v=point.position
+   if(v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z))a.setXYZ(n++,v.x,v.y,v.z)
+ }
+ if(n){a.updateRange.offset=0;a.updateRange.count=3*n;a.needsUpdate=true}
+ world.geometry.setDrawRange(0,n)
+ world.visible=n>0&&$('worldToggle').getAttribute('aria-pressed')==='true'
+ const status=n?'Ružové krížiky · body 8th Wall':'Hľadám body 8th Wall…'
+ if(status!==lastStatus)$('tracking').textContent=lastStatus=status
+ if(n!==lastCount){$('worldCount').textContent=String(n);lastCount=n}
+}
+function pointsLayer(size,color,order){
+ const g=new THREE.BufferGeometry()
+ const material=new THREE.ShaderMaterial({
+   transparent:true,depthWrite:false,depthTest:false,
+   uniforms:{tint:{value:new THREE.Vector3(...color)},diameter:{value:size}},
+   vertexShader:'uniform float diameter;void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=diameter;}',
+   fragmentShader:'uniform vec3 tint;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(r>.36?vec3(.035,.07,.10):tint,.94);}'
+ })
+ const mesh=new THREE.Points(g,material)
+ mesh.renderOrder=order;mesh.frustumCulled=false;root.add(mesh)
+ return mesh
+}
+function populate(mesh,xyz){
+ const g=new THREE.BufferGeometry()
+ g.setAttribute('position',new THREE.Float32BufferAttribute(xyz.flat(),3))
+ mesh.geometry.dispose();mesh.geometry=g
+}
+function showLayers(){
+ if(!root)return
+ world.visible=lastCount>0&&$('worldToggle').getAttribute('aria-pressed')==='true'
+ blue.visible=$('proxyToggle').ariaPressed==='true'
+ yellow.visible=$('inlierToggle').ariaPressed==='true'
+}
+for(let id of ['worldToggle','proxyToggle','inlierToggle']){
+ const el=$(id)
+ el.onclick=()=>{el.setAttribute('aria-pressed',el.getAttribute('aria-pressed')==='true'?'false':'true');showLayers()}
+}
+function setAuto(v){
+ auto=v;$('auto').classList.toggle('on',v);$('auto').textContent=v?'Auto zap.':'Auto vyp.'
+}
+let baseQ
+function setBase(surface){
+ if(!surface)return false
+ const n=new THREE.Vector3(...surface.normal)
+ anchor=new THREE.Vector3(...surface.hit).addScaledVector(n,.15)
+ baseQ=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),n)
+ box.position.copy(anchor);box.quaternion.copy(baseQ)
+ return true
+}
+function reference(){
+ ghost.position.copy(anchor).applyQuaternion(root.quaternion).add(root.position)
+ ghost.quaternion.copy(root.quaternion).multiply(baseQ)
+ ghost.visible=box.visible=true
+}
+const chooseSpot='Ťukni na podlahu medzi modrými bodmi. Kocka potrebuje dostatok bodov okolo miesta.'
+window.addEventListener('pointerup',e=>{
+ if(transition||$('snapshot').open||mode!==8||rebind||!liveSession||!e.isPrimary||e.target.closest('header,section,button,details'))return
+ const b=$('video').getBoundingClientRect()
+ const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height
+ if(x<0||x>1||y<0||y>1)return
+ const cast=new THREE.Raycaster()
+ const ndc=new THREE.Vector3(x*2-1,1-y*2,.5)
+ const raw=rawProjection||camera.projectionMatrix
+ const p=lens?calibratedProjection(raw,lens):raw.clone()
+ const origin=new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld)
+ const dir=ndc.applyMatrix4(p.invert()).applyMatrix4(camera.matrixWorld).sub(origin).normalize()
+ cast.set(origin,dir)
+ const ray=cast.ray.applyMatrix4(root.matrixWorld.clone().invert())
+ if(!setBase(support(cloud,ray.origin.toArray(),ray.direction.toArray()))){
+   say('Tu nevidím dostatočne podopretú rovinu. '+chooseSpot);return
+ }
+ reference()
+ say('Kocka stojí na rovine z 3D bodov. Ďalším ťuknutím ju môžeš presunúť.')
+})
+// Convert XR clip coordinates to the intrinsics used to solve the pose.
+// Apply only during overlay rendering. Keep the camera feed and XR tracking untouched.
+let lens=null,rawProjection=null,lastFrame=null
+function calibratedProjection(raw,L){
+ const p=raw.clone(),a=p.elements
+ a[0]*=L.sx;a[5]*=L.sy
+ a[8]-=2*L.dx;a[9]+=2*L.dy
+ return p
+}
+function restoreXR(){
+ if(!rawProjection)return
+ camera.projectionMatrix.copy(rawProjection)
+ camera.projectionMatrixInverse.copy(rawProjection).invert()
+ rawProjection=null
+}
+function drawOverlay(renderer){
+ restoreXR()
+ world.material.uniforms.xrProjection.value.copy(camera.projectionMatrix)
+ world.material.uniforms.diameter.value=8*renderer.domElement.width/Math.max(1,renderer.domElement.clientWidth)
+ before(renderer)
+ if(!lens||!liveSession)return
+ rawProjection=camera.projectionMatrix.clone()
+ camera.projectionMatrix.copy(calibratedProjection(rawProjection,lens))
+ camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+}
+function diagnostic(d){
+ const k=d.K
+ if(!lastFrame)return
+ const {width:w,height:h}=lastFrame
+ const prior=shot.projection.clone().multiply(shot.view).multiply(root.matrixWorld)
+ const canvas=$('still');canvas.width=w;canvas.height=h
+ const c=canvas.getContext('2d')
+ c.drawImage(lastFrame,0,0)
+ const shifts=[]
+ for(let i=0;i<d.uv.length;i++){
+   const [u,v]=d.uv[i]
+   const q=new THREE.Vector3(...d.xyz[i]).applyMatrix4(prior)
+   shifts.push(Math.hypot((q.x+1)*w/2-u,(1-q.y)*h/2-v))
+   c.beginPath();c.arc(u,v,4,0,2*Math.PI)
+   c.strokeStyle='#07121f';c.lineWidth=3;c.stroke()
+   c.strokeStyle='#ffdc43';c.lineWidth=1.6;c.stroke()
+ }
+ shifts.sort((a,b)=>a-b)
+ $('projectionInfo').textContent='f XR '+k.fx.toFixed(1)+' px'+(rebind?'':' · pred korekciou Δ '+shifts[shifts.length>>1].toFixed(1)+' px')
+ $('review').hidden=false
+ return {median:shifts[shifts.length>>1],p90:shifts[Math.floor(shifts.length*.9)]}
+}
+$('review').onclick=()=>{if(!busy)$('snapshot').showModal()}
+$('back').onclick=()=>$('snapshot').close()
+let shot=null,waiting=null
+function candidate(d){
+ // T_XR<-map = inverse(viewXR) * CV-to-GL * T_CV<-map at capture time.
+ const {R,t}=d.pose
+ const cameraFromMap=new THREE.Matrix4().set(...R[0],t[0],...R[1],t[1],...R[2],t[2],0,0,0,1)
+ const worldFromCamera=shot.view.clone().invert()
+ const m=worldFromCamera.clone().multiply(new THREE.Matrix4().makeScale(1,-1,-1)).multiply(cameraFromMap)
+ const pos=new THREE.Vector3(),q=new THREE.Quaternion(),sc=new THREE.Vector3()
+ m.decompose(pos,q,sc);q.normalize()
+ const matrix=new THREE.Matrix4().compose(pos,q,new THREE.Vector3(1,1,1))
+ const clip=shot.projection.clone().multiply(shot.view).multiply(matrix)
+ // Cross-check the exact overlay against the worker's independent projection.
+ let sq=0
+ for(let i=0;i<d.xyz.length;i++){
+   const p=new THREE.Vector3(...d.xyz[i]).applyMatrix4(clip)
+   const [u,v]=d.uv[i]
+   sq+=((1+p.x)*shot.w/2-u)**2+((1-p.y)*shot.h/2-v)**2
+ }
+ const error=Math.sqrt(sq/d.xyz.length)
+ const center=new THREE.Vector3().setFromMatrixPosition(worldFromCamera)
+ return {pos,q,matrix,error,center,at:shot.at}
+}
+function difference(a,b){
+ // Compare at the current optical center, independent of the XR origin.
+ const center=a.center.clone().applyMatrix4(a.matrix.clone().invert()).applyMatrix4(b.matrix)
+ return {cm:100*center.distanceTo(a.center),deg:a.q.angleTo(b.q)*180/Math.PI}
+}
+// Only smooth the map correction. Native camera motion remains unfiltered.
+let transition=null
+function advanceMap(now){
+ if(!transition)return
+ const {time,from,to,pivot,q}=transition
+ const u=Math.min(1,Math.max(0,(now-time)/160)),v=u*u*(3-2*u)
+ root.quaternion.copy(q).slerp(goalQ,v)
+ root.position.copy(from).lerp(to,v).sub(pivot.clone().applyQuaternion(root.quaternion))
+ root.updateMatrixWorld(true)
+ if(u===1)transition=null
+}
+function agreement(previous,d){
+ // Reproject both possible XR registrations in the SAME camera, even during motion.
+ const clip=shot.projection.clone().multiply(shot.view).multiply(previous.matrix)
+ const values=d.xyz.map((x,i)=>{
+   const p=new THREE.Vector3(...x).applyMatrix4(clip)
+   return Math.hypot((p.x+1)*shot.w/2-d.uv[i][0],(1-p.y)*shot.h/2-d.uv[i][1])
+ }).sort((a,b)=>a-b)
+ return values[values.length>>1]
+}
+function place(d){
+ const shift=diagnostic(d),c=candidate(d)
+ $('inliers').textContent=d.n+'/'+d.total;$('rms').textContent=d.rms.toFixed(2)
+ const delta=difference(c,{matrix:root.matrixWorld,q:root.quaternion})
+ const detail=delta.cm.toFixed(1)+' cm / '+delta.deg.toFixed(1)+'°'
+ $('gate').textContent='Projekcia '+c.error.toFixed(2)+' px · Δ kamera '+detail
+ function reject(reason){
+   waiting=null;populate(yellow,[]);idle(reason)
+ }
+ if(!(c.error<.25))return reject('Chyba projekcie. Mapa ostala nezmenená.')
+ const large=!rebind&&(delta.cm>20||delta.deg>8)
+ if(large&&(d.n<20||d.n<.55*d.total||d.rms>2))return reject('Veľká zmena s neistou zhodou. Namier na pôvodné miesto.')
+ if(!rebind&&!large&&shift.median<=1.5&&shift.p90<=3){
+   waiting=null;populate(yellow,d.xyz)
+   idle('Stabilné · Δ '+shift.median.toFixed(1)+' px · bez korekcie')
+   return
+ }
+ if(!waiting){
+   c.large=large;waiting=c;populate(yellow,[]);idle('Overujem PnP na ďalšej snímke…');return
+ }
+ const waitingLarge=waiting.large,confirmed=waiting.confirm
+ const pair=difference(c,waiting)
+ const separation=agreement(waiting,d)
+ $('gate').textContent+=' · zhoda Δ '+separation.toFixed(1)+' px'
+ const age=c.at-waiting.at
+ waiting=null
+ if(!(age>0&&age<1800&&pair.cm<4&&pair.deg<2&&separation<4))return reject('PnP sa medzi snímkami mení. Podrž telefón a skús znova.')
+ if((large||waitingLarge)&&!confirmed){
+   c.confirm=true;waiting=c;idle('Veľká zmena · overujem tretí záber…');return
+ }
+ lens=null;goal=c.pos;goalQ=c.q
+ if(rebind||large||waitingLarge||confirmed){
+   transition=null
+   root.position.copy(goal);root.quaternion.copy(goalQ);root.updateMatrixWorld(true)
+ }else{
+   const pivot=anchor?anchor.clone():new THREE.Vector3(...d.xyz[0])
+   transition={time:performance.now(),pivot,q:root.quaternion.clone(),
+     from:pivot.clone().applyMatrix4(root.matrixWorld),to:pivot.clone().applyMatrix4(c.matrix)}
+ }
+ populate(yellow,d.xyz)
+ if(rebind){
+   root.visible=true;rebind=false
+   if(anchor)reference()
+   idle(anchor?'Mapa pripojená. Ťuknutím na podlahu môžeš premiestniť kocku.':chooseSpot)
+ }else if(anchor){
+   const target=anchor.clone().applyQuaternion(goalQ).add(goal)
+   idle('Od referencie '+(100*target.distanceTo(ghost.position)).toFixed(1)+' cm · '+(goalQ.clone().multiply(baseQ).angleTo(ghost.quaternion)*180/Math.PI).toFixed(1)+'°')
+ }else idle(chooseSpot)
+}
+let firstBind=false
+function sessionReady(){
+ restarting=false;liveSession=true
+ $('restart').disabled=false
+ $('auto').disabled=false
+ prev=performance.now()+800
+ setAuto(automaticBefore)
+ idle('Pohni telefónom do strán pre odhad mierky. Namier na pôvodné miesto a zarovnaj.')
+ if(firstBind){
+   firstBind=false
+   const gen=epoch
+   say('Mapa uložená. Pohni telefónom mierne do strán a zastav. PnP sa spustí automaticky.')
+   setTimeout(()=>{if(gen===epoch&&liveSession&&rebind&&!busy)capture()},2800)
+ }
+}
+function failed(e){
+ restarting=false;liveSession=false;setAuto(false)
+ $('restart').disabled=false;$('primary').disabled=$('auto').disabled=true
+ say('8th Wall · '+(e?.message||'Kamera sa nespustila.')+' Skús Reset 8th.')
+}
+async function runXR(){
+ const generation=epoch
+ viewport()
+ const canvas=$('video'),ratio=Math.min(2,window.devicePixelRatio||1)
+ canvas.width=Math.round(canvas.clientWidth*ratio)
+ canvas.height=Math.round(canvas.clientHeight*ratio)
+ XR8.XrController.configure({scale:'absolute',disableWorldTracking:false,enableWorldPoints:true})
+ XR8.addCameraPipelineModules([XR8.GlTextureRenderer.pipelineModule(),XR8.Threejs.pipelineModule(),XR8.XrController.pipelineModule(),XRExtras.FullWindowCanvas.pipelineModule(),{
+ name:'drift-lab',onUpdate:({processCpuResult})=>{
+   if(generation===epoch&&liveSession)updateWorld(processCpuResult?.reality)
+ },onStart:()=>{if(generation===epoch)start()},onException:e=>{if(generation===epoch)failed(e)}
+ }])
+ await XR8.run({canvas})
+}
+$('restart').onclick=()=>restartXR(false)
+async function restartXR(initial){
+ if(mode!==8||restarting)return
+ transition=null;waiting=null;shot=null;$('gate').textContent=''
+ lens=lastFrame=null;$('review').hidden=true;$('projectionInfo').textContent=''
+ firstBind=initial;restarting=true;rebind=true;epoch++
+ if(liveSession)automaticBefore=auto
+ setAuto(false);liveSession=false;requested=false;busy=true;clearTimeout(timeout)
+ $('restart').disabled=$('primary').disabled=$('auto').disabled=true
+ $('inliers').textContent=$('rms').textContent='—'
+ $('ms').textContent='—';$('times').textContent=''
+ $('diag').open=false
+ goal=goalQ=null
+ root.visible=ghost.visible=false
+ say('Reštartujem 8th Wall. 3D mapa ostáva uložená.')
+ try{
+   restoreXR();scene.onBeforeRender=scene.onAfterRender=()=>{}
+   await XR8.stop()
+   XR8.clearCameraPipelineModules()
+   for(let obj of [root,ghost,world]){obj.traverse(m=>{m.geometry?.dispose();m.material?.dispose()});obj.removeFromParent()}
+   const canvas=document.createElement('canvas');canvas.id='video';$('video').replaceWith(canvas)
+   await runXR()
+ }catch(e){failed(e)}
+}
+
+$('reset').onclick=()=>{if(!mode||confirm('Vymazať snímky a celú mapu? Na zachovanie mapy použi Reset 8th.'))location.reload()}
+$('test').onclick=()=>{
+ try{
+ const r=verify()
+ $('label').textContent='Test · 3D';$('points').textContent='130';$('inliers').textContent=r.n;$('rms').textContent=r.rms.toFixed(2)
+ say('Simulácia s 25 % chybných párov. Odchýlka polohy '+(r.cm*10).toFixed(2)+' mm, rotácie '+r.deg.toFixed(3)+'°. Toto nie je presnosť mobilu.')
+ }catch(e){say(e.message)}
+}
+function script(src,xr=false){
+ return new Promise((ok,fail)=>{
+ let s=document.createElement('script');s.crossOrigin='anonymous';s.src=src;if(xr)s.dataset.preloadChunks='slam'
+ s.onload=ok;s.onerror=()=>fail(Error('Knižnica sa nenačítala. '+src));document.head.appendChild(s)
+ })
+}
+function idle(text){
+ clearTimeout(timeout);requested=false;busy=false;$('primary').disabled=false
+ $('primary').textContent=mode===8?(rebind?'Pripojiť mapu':'Zarovnať PnP'):'Odfotiť '+(mode+1)+' / 8'
+ $('undo').hidden=mode===0||mode===8
+ $('undo').disabled=false
+ $('counter').textContent=mode===8?'Mapa · 8/8':'Fotky · '+mode+'/8'
+ $('steps').innerHTML='<i class="done"></i>'.repeat(mode)+'<i></i>'.repeat(8-mode)
+ say(text)
+}
+$('undo').onclick=()=>{
+ if(!mode||busy||mode>=8)return
+ busy=true;$('primary').disabled=$('undo').disabled=true;worker.postMessage({undo:true})
+}
+function capture(){
+ if(busy)return
+ busy=requested=true;$('undo').disabled=true;$('primary').disabled=true
+ if(!auto)say(mode===7?'Spúšťam globálne SfM…':'Spracúvam snímku…')
+ timeout=setTimeout(()=>{if(requested)idle('Kamera nedodala snímku. Skús znova.')},4500)
+}
+$('auto').onclick=()=>setAuto(!auto)
+function result({data:d}){
+ if(d.epoch!==undefined&&d.epoch!==epoch)return
+ if(d.timing){
+   let a=d.timing,ms=v=>v==null?'—':v.toFixed(1)+' ms'
+   $('ms').textContent=a.total.toFixed(1)
+   $('times').textContent='SIFT '+ms(a.sift)+' · Zhody '+ms(a.match)+' · PnP '+ms(a.pnp)
+ }
+ if(d.error&&mode===8){waiting=null;$('gate').textContent='';populate(yellow,[]);$('review').hidden=true;$('projectionInfo').textContent=''}
+ if(d.progress){say(d.progress);return}
+ if(d.error&&!workerReady){say('Chyba WASM. Skús Nová mapa a zapni porovnávací režim JS.');return}
+ if(d.error){$('inliers').textContent=$('rms').textContent='—';idle(rebind?'Mapa uložená. Namier na pôvodný záber a stlač Pripojiť mapu. '+d.error:d.error);return}
+ if(d.ready){workerReady=true;
+ $('engine').textContent=d.backend+' · 3.6';$('primary').onclick=capture
+ idle('Pohni telefónom do strán. Keď sa určí mierka, namier kruh na podlahu a ulož prvý pohľad.');return
+ }
+ if(d.step===1){
+   mode=d.index
+   box.visible=ghost.visible=false
+   $('label').textContent='2D body';$('points').textContent=d.n||'—'
+   idle((d.undo?'Posledná fotka odstránená. ':d.valid?d.valid+' platných dvojíc. ':'')+(mode?'Posuň sa po oblúku o 12–20 cm. Drž rovnaké miesto v zábere a zastav.':'Namier stred na podlahu pri členitom objekte.'));return
+ }
+ if(d.step===2){
+   mode=8;cloud=d.xyz;setBase(d.surface);populate(blue,cloud);showLayers();$('label').textContent='3D body';$('points').textContent=d.n
+   document.body.classList.add('mapped')
+   // The map already uses the original XR session coordinates.
+   // Keep the map fixed and register a fresh frame before showing any overlay.
+   rebind=true;root.visible=ghost.visible=false;goal=goalQ=null
+   $('inliers').textContent=$('rms').textContent='—'
+   $('diag').hidden=false
+   $('quality').textContent='XR 3D · '+d.n+'/'+d.tracks+' bodov · RMS '+d.mapRms.toFixed(2)+' px'
+   $('rows').textContent='SfM '+d.registered+'/8 · f XR '+d.xrF.toFixed(1)+' px\nSfM f '+d.focal.toFixed(1)+' px (iba údaj)\nPočty bodov: '+d.counts.join(' ')
+   if($('fresh').checked){
+     restartXR(true)
+   }else{
+     rebind=false;root.visible=true
+     if(anchor)reference()
+     idle(anchor?'Mapa v priestore 8th Wall. Korekciu spustíš cez PnP.':chooseSpot)
+   }
+   return
+ }
+ place(d)
+}
+function before(renderer){
+ if(!liveSession)return
+ advanceMap(performance.now())
+ if($('snapshot').open||transition)return
+ const ratio=renderer.domElement.width/Math.max(1,renderer.domElement.clientWidth)
+ blue.material.uniforms.diameter.value=4*ratio
+ yellow.material.uniforms.diameter.value=8*ratio
+ if(!busy&&((waiting&&performance.now()-prev>180)||(auto&&performance.now()-prev>500)))capture()
+ if(!requested)return
+ requested=false;prev=performance.now()
+ try{
+ let el=renderer.domElement,scale=Math.min(1,720/Math.max(el.width,el.height)),w=Math.round(el.width*scale),h=Math.round(el.height*scale)
+ if(Math.abs((el.width/el.height)/(el.clientWidth/el.clientHeight)-1)>.05)throw Error('Obraz sa prispôsobuje. Skús znova po otočení telefónu.')
+ if(!mode)first={w,h}
+ if(first&&mode&&mode<8){
+   if(Math.abs(w/h-first.w/first.h)>.015)throw Error('Obnov pôvodnú orientáciu a veľkosť okna.')
+   w=first.w;h=first.h
+ }
+ let tmp=document.createElement('canvas');tmp.width=w;tmp.height=h
+ let ctx=tmp.getContext('2d');ctx.drawImage(el,0,0,w,h)
+ if(mode===8){
+   lastFrame=tmp
+   shot={view:camera.matrixWorldInverse.clone(),projection:camera.projectionMatrix.clone(),w,h,at:performance.now()}
+ }
+ let rgba=ctx.getImageData(0,0,w,h).data
+ let P=camera.projectionMatrix.elements,V=camera.matrixWorldInverse.elements
+ let k={fx:w*P[0]/2,fy:h*P[5]/2,cx:w*(1-P[8])/2,cy:h*(1+P[9])/2}
+ let p={R:[[V[0],V[4],V[8]],[-V[1],-V[5],-V[9]],[-V[2],-V[6],-V[10]]],t:[V[12],-V[13],-V[14]]}
+
+ $('dims').textContent='Snímka '+w+'×'+h+' · XR '+epoch
+ worker.postMessage({epoch,mode,w,h,rgba,p,k},[rgba.buffer])
+ }catch(e){idle(e.message)}
+}
+$('legacy').onchange=()=>{$('gpu').disabled=$('legacy').checked}
+function start(){
+ ;({camera,scene}=XR8.Threejs.xrScene())
+ let geo=new THREE.BoxGeometry(.30,.30,.30)
+ box=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x39e8ac,transparent:true,opacity:.48}))
+ box.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x6affd6})))
+ ghost=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0xff904d,depthTest:false}))
+ ghost.renderOrder=3;box.visible=ghost.visible=false;root=new THREE.Group();root.add(box);scene.add(root,ghost)
+ world=makeWorld();updateWorld(null)
+ blue=pointsLayer(4,[.15,.72,1],4);yellow=pointsLayer(8,[1,.83,.08],5)
+ populate(blue,cloud);populate(yellow,[]);showLayers();root.visible=!rebind
+ liveSession=true
+ scene.onBeforeRender=drawOverlay;scene.onAfterRender=restoreXR
+ XR8.XrController.updateCameraProjectionMatrix({origin:{x:0,y:1.5,z:0},facing:{x:0,y:0,z:0,w:1}})
+ if(worker&&mode===8){if(anchor){box.position.copy(anchor);box.quaternion.copy(baseQ)}sessionReady();return}
+ say('Načítavam SIFT…')
+ worker=new Worker(URL.createObjectURL(new Blob([$('math').textContent,'\n',$('worker').textContent],{type:'text/javascript'})),{type:'module'})
+ worker.onmessage=result;worker.onerror=e=>{auto=false;say('Worker · '+(e.message||'chyba pri spustení. Stlač Nová mapa.'))}
+ worker.postMessage({init:true,gpuURL:$('gpu').checked&&!$('legacy').checked?new URL('./gpu-sift.mjs?v=31',location.href).href:null,base:new URL('./wasm/',location.href).href,legacy:$('legacy').checked})
+}
+$('primary').onclick=async()=>{
+ if(!isSecureContext||!navigator.mediaDevices||location.protocol==='file:')return say('Otvor web cez HTTPS v Safari alebo Chrome.')
+ $('primary').disabled=true;$('test').disabled=true
+ $('gpu').disabled=$('legacy').disabled=true
+ try{
+ let permission=window.DeviceMotionEvent?.requestPermission?.()
+ if(permission&&await permission!=='granted')throw Error('Chýba prístup k pohybu telefónu.')
+ $('points').textContent=$('inliers').textContent=$('rms').textContent='—'
+ say('Načítavam 8th Wall. Povoľ kameru aj pohyb telefónu.')
+ await script('https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js')
+ await script('https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js',true)
+ if(!window.XR8)await new Promise((ok,fail)=>{window.addEventListener('xrloaded',ok,{once:true});setTimeout(()=>fail(Error('XR8 sa nenačítal.')),18000)})
+ await script('https://cdn.jsdelivr.net/npm/@8thwall/xrextras@1/dist/xrextras.js')
+ document.body.classList.add('ar')
+ await runXR()
+ }catch(e){say('AR · '+e.message+' Potom stlač Nová mapa.')}
+}
+</script></body></html>
+
